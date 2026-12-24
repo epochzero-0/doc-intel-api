@@ -1,98 +1,60 @@
-// What the landing page's stage and trace show. Each answer is what the scored version gave, cut to its first sentences.
-// Quotes from a policy stay under 15 words; the rest of its page is drawn as grey lines.
-export type PageBlock =
-  | { kind: 'heading' | 'text' | 'mark'; text: string }
-  | { kind: 'lines'; widths: number[] }
-  | { kind: 'break'; page: number }
-
+// Three questions about the US tax guide and what the scored version answered: runs/final-tax, cut to whole sentences.
+// The guide is a US government work, so its pages can be shown. They're in public/tax-guide.
 export type Example = {
   id: string
-  tab: string
-  document: string
   page: number
-  pdfUrl: string
   question: string
   answer: string
-  cite: string
-  blocks: PageBlock[]
+  marks: [left: number, top: number, width: number, height: number][] // the sentence it used, in % of the page
+  found: string
+  foundText: string
+  answerTitle: string
 }
 
-const TAX_GUIDE = { document: 'US tax guide, 62 pages', pdfUrl: 'https://www.irs.gov/pub/irs-prior/p463--2025.pdf' }
+export const TAX_GUIDE = { pages: 62, url: 'https://www.irs.gov/pub/irs-prior/p463--2025.pdf' }
 
 export const examples: Example[] = [
   {
-    id: 'policy',
-    tab: 'Travel policy',
-    document: 'Singtel Trip Protect, 10 pages',
-    page: 5,
-    pdfUrl:
-      'https://singtel.com/content/dam/singtel/personal/products-services/lifestyle-services/travelprotect/trip-protect-policy-wording.pdf',
-    question: 'I rented a scooter in Bali and crashed. Does my travel insurance pay?',
-    answer:
-      'The policy excludes claims arising directly or indirectly from motorcycling. A crash while riding a rented scooter falls within that exclusion.',
-    cite: 'General Exclusions, p. 5',
-    blocks: [
-      { kind: 'heading', text: 'General Exclusions' },
-      { kind: 'mark', text: 'This Policy does not cover any claims arising…' },
-      { kind: 'lines', widths: [96, 88, 61] },
-      { kind: 'break', page: 6 },
-      { kind: 'lines', widths: [94] },
-      { kind: 'mark', text: '14. Motorcycling' },
-      { kind: 'lines', widths: [86, 95, 54] },
-      { kind: 'lines', widths: [92, 80, 97, 66] },
-    ],
-  },
-  {
-    id: 'tax',
-    tab: 'Tax guide',
-    ...TAX_GUIDE,
+    id: 'commute',
     page: 19,
     question: 'I take work calls the whole drive from home to my office. Does that make the drive deductible?',
     answer:
       'No. Driving between home and your main or regular workplace is a personal commuting expense, and you can’t deduct it even if you work during the trip.',
-    cite: 'Transportation, p. 19',
-    blocks: [
-      { kind: 'lines', widths: [95, 89, 58] },
-      { kind: 'heading', text: 'Commuting expenses' },
-      { kind: 'lines', widths: [92, 97, 85, 40] },
-      { kind: 'mark', text: 'You can’t deduct commuting expenses even if you work during the commuting trip.' },
-      { kind: 'lines', widths: [94, 88, 96, 71] },
-      { kind: 'heading', text: 'Parking fees' },
-      { kind: 'lines', widths: [90, 96, 83, 95, 52] },
+    marks: [
+      [32.08, 82.76, 16.61, 1.49],
+      [6.7, 84.21, 42.4, 1.49],
+      [6.7, 85.66, 2.99, 1.49],
     ],
+    found: 'Page 19 has the rule.',
+    foundText: 'It looked through all 62 pages for you. This is the one that settles it.',
+    answerTitle: 'It answers in plain words.',
   },
   {
-    id: 'missing',
-    tab: 'Not in the document',
-    ...TAX_GUIDE,
+    id: 'concert',
+    page: 16,
+    question: 'Took a client to a concert, $200 for two tickets. How much of that can I deduct?',
+    answer:
+      'You can’t deduct any of the $200 concert-ticket expense; entertainment events generally aren’t deductible.',
+    marks: [
+      [18.25, 20.64, 30.84, 1.49],
+      [6.7, 22.09, 38.98, 1.49],
+    ],
+    found: 'Page 16 has the same case.',
+    foundText: 'It looked through all 62 pages for you. This one works through two concert tickets.',
+    answerTitle: 'It answers in plain words.',
+  },
+  {
+    id: 'mileage',
     page: 20,
     question: "What's the mileage rate for business driving in 2026?",
     answer:
       "I don't have enough information in your documents to settle this. The excerpt gives a standard mileage rate of 70 cents per mile for business use in 2025, but it does not state the rate for 2026.",
-    cite: 'Standard Mileage Rate, p. 20',
-    blocks: [
-      { kind: 'lines', widths: [91, 97, 64] },
-      { kind: 'heading', text: 'Standard Mileage Rate' },
-      { kind: 'mark', text: 'For 2025, the standard mileage rate… is 70 cents ($0.70) per mile.' },
-      { kind: 'lines', widths: [95, 87, 93, 96, 48] },
-      { kind: 'lines', widths: [89, 97, 90, 74] },
-      { kind: 'heading', text: 'Choosing the standard mileage rate' },
-      { kind: 'lines', widths: [96, 92, 85, 60] },
+    marks: [
+      [6.7, 79.03, 41.99, 1.49],
+      [6.7, 80.49, 41.05, 1.49],
     ],
+    found: 'Page 20 comes closest.',
+    foundText: 'It looked through all 62 pages for you. This one gives the rate, but for 2025.',
+    answerTitle: "So it tells you it can't say.",
   },
 ]
-
-// The scooter question on the Singtel policy, one run of the scored version: runs/trace-scooter.json.
-export const trace = {
-  passages: 73,
-  read: 30, // how many the small model reads
-  reworded: [
-    { words: 'Motorcycle', inPolicy: true },
-    { words: 'or scooter' },
-    { words: 'exclusion', inPolicy: true },
-    { words: 'rental vehicle accident' },
-    { words: 'coverage limitation' },
-  ],
-  placeMerged: 14,
-  placeSorted: 1,
-}

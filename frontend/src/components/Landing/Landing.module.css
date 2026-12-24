@@ -1,0 +1,571 @@
+/* The landing page. Its two pictures of a stack of pages are placed by script, so they're styled here. */
+.landing {
+  --muted: theme('colors.muted');
+  --line: theme('colors.line');
+  --edge: theme('colors.edge');
+  --hl: theme('colors.hl');
+  --ink: theme('colors.ink');
+  --paper: theme('colors.paper');
+  --bad: theme('colors.bad');
+  --none: #e1e1dc;
+  --sheet-edge: #d9d9d3;
+  --serif: theme('fontFamily.serif');
+  --ease: cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.landing h1,
+.landing h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.landing h1 {
+  font-size: clamp(38px, 4vw, 54px);
+}
+.landing h2 {
+  font-size: clamp(34px, 3.4vw, 50px);
+}
+.wrap {
+  width: min(100% - 40px, 1216px);
+  margin-inline: auto;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+}
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.link:hover,
+.src:hover {
+  text-decoration-color: var(--ink);
+}
+.src {
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+
+/* The story: text on the left, one picture on the right that stays put */
+.story {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 64px;
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 22px;
+  min-height: 88vh;
+}
+.first {
+  min-height: calc(100vh - 60px);
+  padding-bottom: 28px;
+}
+.last {
+  min-height: 100vh;
+}
+.step p {
+  font-size: 18px;
+  max-width: 36ch;
+}
+.step .answer {
+  font: 400 23px/1.42 var(--serif);
+  max-width: 30ch;
+}
+.next {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  padding-bottom: 3px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--ink);
+}
+.next svg {
+  animation: nudge 1.8s ease-in-out infinite;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  margin-top: -60px;
+  padding: 72px 0 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.fig {
+  display: none;
+}
+
+.ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 76px;
+  padding: 14px 20px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.ask p {
+  max-width: none;
+  font-size: 18px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.ask div {
+  display: flex;
+  flex: none;
+  gap: 20px;
+}
+.ask button {
+  flex: none;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #c9caca;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ask button:hover {
+  color: #fff;
+}
+.ask button:focus-visible {
+  outline-color: var(--paper);
+}
+
+/* 10px of room on each side for the shadows */
+.view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 0 10px;
+  overflow: hidden;
+}
+.viewInner {
+  position: relative;
+  height: 100%;
+}
+.sheet {
+  position: absolute;
+  background: #fff center / 100% 100% no-repeat;
+  box-shadow:
+    0 0 0 1px var(--sheet-edge),
+    0 6px 16px -8px rgba(22, 24, 26, 0.35);
+  transition:
+    left 0.7s var(--ease),
+    opacity 0.35s;
+}
+.far {
+  box-shadow: 0 0 0 1px var(--sheet-edge);
+}
+.sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: var(--fade);
+}
+.view:not([data-step='0']) .sheet,
+.view:not([data-step='0']) .chip {
+  opacity: 0;
+}
+.page {
+  position: relative;
+  aspect-ratio: 612 / 792;
+  background: #fff center / 100% 100% no-repeat;
+}
+.page b {
+  position: absolute;
+  background: var(--hl);
+  mix-blend-mode: multiply;
+}
+.big {
+  position: absolute;
+  z-index: 70;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  /* --px is one pixel on screen, whatever the page is shrunk to */
+  box-shadow:
+    0 0 0 var(--px) var(--line),
+    0 calc(18 * var(--px)) calc(50 * var(--px)) calc(-18 * var(--px)) rgba(22, 24, 26, 0.4);
+  transition: transform 0.8s var(--ease);
+}
+.chip {
+  position: absolute;
+  z-index: 71;
+  top: 0;
+  padding: 0 10px;
+  border-radius: 2px;
+  background: var(--hl);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 28px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 0.25s;
+}
+.quiet {
+  background: #e6e6e1;
+}
+.start .big {
+  animation: pull 0.9s 0.25s var(--ease) backwards;
+}
+.start .chip {
+  animation: show 0.4s 0.95s backwards;
+}
+.view::after {
+  content: '';
+  position: absolute;
+  inset: 0 10px;
+  z-index: 72;
+  border: 1px solid #d5d5cf;
+  opacity: 0;
+  transition: opacity 0.3s 0.5s;
+  pointer-events: none;
+}
+.view[data-step='2'] {
+  clip-path: inset(0 10px);
+}
+.view[data-step='2']::after {
+  opacity: 1;
+}
+
+/* The results */
+.proof {
+  padding: 40px 0 56px;
+  border-top: 1px solid var(--line);
+}
+.score {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px 64px;
+  margin-bottom: 18px;
+}
+.score h2 {
+  font-variant-numeric: tabular-nums;
+}
+.score p {
+  max-width: 50ch;
+  font-size: 15px;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(40, 1fr);
+  gap: 5px;
+  align-items: end;
+  height: 50px;
+}
+.row button {
+  height: 36px;
+  border-radius: 2px;
+  background: var(--none);
+  transition:
+    background-color 0.35s,
+    height 0.25s,
+    box-shadow 0.2s;
+}
+.row .right {
+  background: var(--hl);
+}
+.row .wrong {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.row button:hover {
+  height: 42px;
+}
+.row button[aria-pressed='true'] {
+  height: 50px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.row .wrong[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--bad);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin: 8px 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.key i {
+  width: 10px;
+  height: 13px;
+  border-radius: 1px;
+  background: var(--none);
+}
+.key .right {
+  background: var(--hl);
+}
+.key .wrong {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.key button {
+  margin-left: auto;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.key button:hover {
+  color: var(--ink);
+}
+.case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 64px;
+}
+.case .ask {
+  grid-column: 1 / -1;
+}
+.reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding-top: 24px;
+}
+.reply > * {
+  animation: rise 0.45s backwards;
+}
+.reply > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.reply > :nth-child(n + 3) {
+  animation-delay: 0.16s;
+}
+.tag {
+  padding: 0 7px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+}
+.tag.right {
+  background: var(--hl);
+}
+.tag.refused {
+  background: #e6e6e1;
+}
+.tag.wrong {
+  color: var(--bad);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.said {
+  font: 400 clamp(19px, 1.55vw, 23px) / 1.45 var(--serif);
+  text-wrap: pretty;
+}
+.long {
+  font-size: 18px;
+}
+.note {
+  padding-left: 12px;
+  border-left: 2px solid var(--bad);
+  font-size: 15px;
+}
+.fan {
+  position: relative;
+  height: clamp(270px, 100vh - 352px, 440px);
+  margin-top: 16px;
+}
+.fan .sheet {
+  transition: none;
+  animation: spread 0.6s var(--ease) backwards;
+}
+.fan .chip {
+  animation: show 0.3s 0.55s backwards;
+}
+.front {
+  position: absolute;
+  z-index: 70;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 18px 50px -18px rgba(22, 24, 26, 0.4);
+  animation: pull 0.7s 0.1s var(--ease) backwards;
+}
+.front svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.front path {
+  fill: none;
+  stroke: #dadad4;
+}
+.phrase {
+  position: absolute;
+  z-index: 72;
+  width: max-content;
+  padding: 7px 12px;
+  border-radius: 2px;
+  background: var(--hl);
+  box-shadow: 0 8px 22px -10px rgba(22, 24, 26, 0.45);
+  font: 400 19px/1.32 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+  transform: translate(-50%, -50%);
+  animation: sweep 0.5s 0.65s var(--ease) backwards;
+}
+
+.end {
+  padding: 84px 0 92px;
+  border-top: 1px solid var(--line);
+}
+.end h2 {
+  margin-bottom: 26px;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+@keyframes pull {
+  from {
+    translate: 0 34px;
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes spread {
+  from {
+    left: var(--mid);
+  }
+}
+@keyframes sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 899px) {
+  .landing h1 {
+    font-size: clamp(34px, 10.6vw, 46px);
+  }
+  .story {
+    display: block;
+  }
+  .stage,
+  .next {
+    display: none;
+  }
+  .step {
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 0 0 56px;
+  }
+  .first {
+    padding-top: 20px;
+  }
+  .fig {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+  }
+  .fig .ask {
+    padding: 14px 16px;
+  }
+  .fig .ask p {
+    font-size: 16px;
+  }
+  .fig .view {
+    height: 370px;
+    margin-top: 14px;
+  }
+  .crop {
+    position: relative;
+    height: 280px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .crop .page {
+    position: absolute;
+  }
+  .proof {
+    padding: 56px 0;
+  }
+  .score {
+    display: block;
+  }
+  .score p {
+    margin-top: 14px;
+  }
+  .row {
+    grid-template-columns: repeat(20, 1fr);
+    gap: 5px 4px;
+    height: auto;
+  }
+  .row button,
+  .row button:hover,
+  .row button[aria-pressed='true'] {
+    height: 28px;
+  }
+  .key button {
+    margin-left: 0;
+  }
+  .case {
+    display: block;
+  }
+  .case .ask {
+    display: grid;
+    gap: 8px;
+    padding: 16px;
+  }
+  .fan {
+    height: 330px;
+    margin-top: 26px;
+  }
+  .end {
+    padding: 60px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *,
+  .landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -52,23 +52,3 @@
     scroll-behavior: auto !important;
   }
 }
-
-/* The landing page's stage: a line that moves down the page while it's "read" */
-.stage-scan {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 5rem;
-  background: linear-gradient(transparent, theme('colors.hl-soft'));
-  border-bottom: 2px solid theme('colors.hl');
-  animation: stage-scan 1s linear forwards;
-}
-
-@keyframes stage-scan {
-  from {
-    transform: translateY(-5rem);
-  }
-  to {
-    transform: translateY(27rem);
-  }
-}
