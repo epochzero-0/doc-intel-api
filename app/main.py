@@ -12,6 +12,8 @@ from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
 from contextlib import asynccontextmanager
 import asyncio
+import ctypes
+import gc
 import logging
 import os
 import re
@@ -204,6 +206,15 @@ def read_document(doc_id: int, storage_key: str, row_id: int):
         process_document_task(doc_id, storage_key)
     with SessionLocal() as db:
         limits.finish_upload(db, row_id, status=200, cost_usd=sum(c.cost_usd for c in calls))
+    give_back_memory()
+
+def give_back_memory():
+    """What reading a file used stays with the process unless it's handed back, and the server has 1 GB. Linux only."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 async def read_in_turn(*args):
     # waiting here holds no thread of the pool the routes run in
