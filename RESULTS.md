@@ -36,6 +36,7 @@ Correct by type of question:
 | answers-4o-dev | 24 of 40 | 23 of 40 | 1 of 10 | 8 of 30 | 17 of 30 | 25 of 30 |
 | search-final-dev | 17 of 40 | 34 of 40 | 0 of 10 | 16 of 30 | 27 of 30 | 14 of 30 |
 | combined-dev | 33 of 40 | 32 of 40 | 2 of 10 | 5 of 30 | 27 of 30 | 29 of 30 |
+| final-dev | 31 of 40 | 29 of 40 | 0 of 10 | 5 of 30 | 23 of 30 | 28 of 30 |
 
 Correct by type of question:
 
@@ -48,6 +49,7 @@ Correct by type of question:
 | answers-4o-dev | 4 of 8 | 3 of 8 | 6 of 7 | 2 of 7 | 9 of 10 |
 | search-final-dev | 1 of 8 | 1 of 8 | 5 of 7 | 0 of 7 | 10 of 10 |
 | combined-dev | 7 of 8 | 7 of 8 | 7 of 7 | 4 of 7 | 8 of 10 |
+| final-dev | 6 of 8 | 6 of 8 | 6 of 7 | 3 of 7 | 10 of 10 |
 
 | Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +60,7 @@ Correct by type of question:
 | answers-4o-dev | 2,455 | 3,673 | 5.36 | `gpt-4o`, `text-embedding-3-small` | `d4e059f` | `c49a42a6b76f` |
 | search-final-dev | 5,098 | 6,088 | 4.25 | `gpt-4o`, `gpt-6-luna`, `text-embedding-3-small` | `3cdfeba` | `545134fa3779` |
 | combined-dev | 6,382 | 8,000 | 0.93 | `gpt-6-luna`, `text-embedding-3-small` | `8fd8bcf` | `024f1ac1eb04` |
+| final-dev | 5,064 | 6,509 | 0.88 | `gpt-6-luna`, `text-embedding-3-small` | `0bc3a30` | `576466ad01f3` |
 
 | Run | Against | Correct: fixed | Correct: broken | Recall@5: fixed | Recall@5: broken |
 | --- | --- | --- | --- | --- | --- |
@@ -73,6 +76,8 @@ Correct by type of question:
 | combined-dev | baseline-dev | 20 (q003, q011, q013, q015, q017, q021, q023, q027, q029, q041, q043, q045, q053, q055, q061, q063, q065, q067, q069, q071) | 2 (q039, q075) | 15 (q001, q007, q013, q015, q017, q023, q027, q041, q043, q053, q055, q061, q063, q065, q073) | 0 |
 | combined-dev | search-final-dev | 18 (q003, q011, q013, q015, q017, q021, q027, q041, q043, q045, q053, q055, q061, q063, q065, q067, q069, q071) | 2 (q039, q075) | 1 (q073) | 1 (q071) |
 | combined-dev | answers-luna-dev | 10 (q013, q015, q023, q027, q041, q053, q055, q063, q065, q071) | 2 (q039, q075) | 10 (q001, q013, q015, q023, q041, q053, q055, q063, q065, q073) | 0 |
+| final-dev | baseline-dev | 16 (q001, q003, q011, q013, q015, q021, q029, q041, q043, q045, q053, q055, q061, q065, q067, q071) | 0 | 11 (q001, q007, q013, q015, q017, q027, q041, q053, q055, q061, q065) | 0 |
+| final-dev | combined-dev | 3 (q001, q039, q075) | 5 (q017, q023, q027, q063, q069) | 0 | 4 (q023, q043, q063, q073) |
 
 ## Ways to split the documents
 
@@ -152,6 +157,7 @@ Answers where they differ: 2 (q053, q071).
 | `baseline-dev.jsonl` | 0.1233 |
 | `baseline-test.jsonl` | 0.1175 |
 | `combined-dev.jsonl` | 0.0370 |
+| `final-dev.jsonl` | 0.0351 |
 | `judge-answers-4o-dev.4e55ca5b.jsonl` | 0.2286 |
 | `judge-answers-luna-dev.4e55ca5b.jsonl` | 0.2762 |
 | `judge-answers-terra-dev.4e55ca5b.jsonl` | 0.2537 |
@@ -160,6 +166,7 @@ Answers where they differ: 2 (q053, q071).
 | `judge-baseline-test.4e55ca5b.jsonl` | 0.1449 |
 | `judge-baseline-test.a1f1dac0.jsonl` | 0.0326 |
 | `judge-combined-dev.4e55ca5b.jsonl` | 0.3149 |
+| `judge-final-dev.4e55ca5b.jsonl` | 0.2654 |
 | `judge-search-final-dev.4e55ca5b.jsonl` | 0.1653 |
 | `judge-sections-dev.4e55ca5b.jsonl` | 0.1616 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
@@ -184,9 +191,10 @@ Answers where they differ: 2 (q053, q071).
 | `trial-prompt7-all.jsonl` | 0.0381 |
 | `trial-prompt7.jsonl` | 0.0143 |
 | `trial-scooter-5.jsonl` | 0.0064 |
+| `trial-scooter-singtel.jsonl` | 0.0016 |
 | `trial-search-1.jsonl` | 0.0696 |
 | `trial-search-2.jsonl` | 0.0375 |
 | `wait-dev.jsonl` | 0.0587 |
 | `wait-final-dev.jsonl` | 0.0206 |
 | Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
-| **All runs and the estimates** | **3.5335** of 5.00 |
+| **All runs and the estimates** | **3.8357** of 5.00 |
