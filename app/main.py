@@ -1,11 +1,13 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models, schemas, auth, demo
 from app.chat import answer_question
 from app.dependencies import get_current_user
+from app.openai_client import Unavailable, question_clock
 from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
 import logging
@@ -27,13 +29,33 @@ storage = make_storage()
 app = FastAPI(title="Doc Intel API")
 
 # CORS configuration
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with specific origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+DEFAULT_ORIGINS = "https://doc-intel-api.vercel.app,http://localhost:3000,http://localhost:5173"
+
+def allowed_origins(value: str | None) -> list[str]:
+    """ALLOWED_ORIGINS, comma-separated. Unset or blank means the live site and local development."""
+    # a browser sends an origin without the trailing slash
+    origins = [origin.strip().rstrip("/") for origin in (value or "").split(",")]
+    return [origin for origin in origins if origin] or allowed_origins(DEFAULT_ORIGINS)
+
+CORS = {
+    "allow_origins": allowed_origins(os.getenv("ALLOWED_ORIGINS")),
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+app.add_middleware(CORSMiddleware, **CORS)
+
+@app.exception_handler(Exception)
+async def unhandled_error(request, exc):
+    """Starlette sends this one from outside the middleware above, so it gets the CORS headers here. The
+    exception still goes on to the server's log."""
+    response = JSONResponse({"detail": "Something went wrong on the server. Try again."}, status_code=500)
+    return CORSMiddleware(response, **CORS)
+
+@app.exception_handler(Unavailable)
+async def openai_unavailable(request, exc):
+    detail = "The answer service isn't responding. Try again in a minute."
+    return JSONResponse({"code": "answer_unavailable", "detail": detail}, status_code=503)
 
 @app.get("/")
 def home():
@@ -184,24 +206,26 @@ def get_my_documents(
     # only return documents belonging to the logged-in user
     return db.query(models.Document).filter(models.Document.user_id == current_user.id).all()
 
-@app.post("/documents/search", response_model=list[schemas.SearchResult])
+@app.post("/documents/search", response_model=list[schemas.SearchResult], dependencies=[Depends(question_clock)])
 def search_documents(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # 1. turn the user's question into a vector
-    query_vector = get_embedding(search_data.query)
-    
-    # 2. find the most relevant chunks in the database
-    relevant_chunks = find_relevant_chunks(
-        db, 
-        query_vector, 
-        user_id=current_user.id, 
-        limit=search_data.limit
-    )
-    
-    return relevant_chunks
+    with log_request(db, route="search", document_id=search_data.document_id):
+        # 1. turn the user's question into a vector
+        query_vector = get_embedding(search_data.query)
+
+        # 2. find the most relevant chunks in the database
+        relevant_chunks = find_relevant_chunks(
+            db,
+            query_vector,
+            user_id=current_user.id,
+            limit=search_data.limit
+        )
+        # copied out here: writing the log row ends the transaction, and each chunk would be read again
+        return [{"content": c.content, "document_id": c.document_id, "chunk_index": c.chunk_index}
+                for c in relevant_chunks]
 
 @app.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
@@ -248,7 +272,7 @@ def get_document_status(
         "status": doc.status
     }
 
-@app.post("/documents/chat")
+@app.post("/documents/chat", dependencies=[Depends(question_clock)])
 def chat_with_docs(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),

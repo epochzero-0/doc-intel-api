@@ -287,8 +287,9 @@ def test_stats_arithmetic(client):
     add(ms_total=300, cost_usd=0.000, status=503, refused=None, error="APITimeoutError")
     add(ms_total=1000, cost_usd=0.010, route="chat", visitor=None, created_at=two_days_ago)
     add(created_at=two_days_ago - timedelta(microseconds=1))  # the day before the window
-    add(status=429, error="visitor_limit", refused=None, ms_total=None)  # neither of these counts
+    add(status=429, error="visitor_limit", refused=None, ms_total=None)  # none of these three counts
     add(status=0, refused=None, ms_total=None, cost_usd=0.01)
+    add(route="search", visitor=None, refused=None)
 
     r = client.get("/stats", params={"days": 3}).json()
     today = {"questions": 3, "refused": 1, "errors": 1, "grounded_checked": 2, "grounded": 1, "p50_ms": 200,

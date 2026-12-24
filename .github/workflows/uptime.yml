@@ -1,0 +1,25 @@
+name: uptime
+
+# When a scheduled run fails, GitHub emails whoever last changed the schedule. It runs only from the default branch,
+# and GitHub switches it off after 60 days without a commit.
+on:
+  schedule:
+    - cron: "17 * * * *" # not on the hour, when GitHub is busiest and drops runs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Health check and the last hour's errors
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: python3 -u scripts/check_uptime.py
