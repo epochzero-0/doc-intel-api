@@ -34,6 +34,7 @@ def fresh_db():
 @pytest.fixture(autouse=True)
 def no_openai(monkeypatch):
     monkeypatch.setattr(main, "get_embedding", lambda text: FAKE_VECTOR)
+    monkeypatch.setattr(main, "get_embeddings", lambda texts: [FAKE_VECTOR for _ in texts])
     monkeypatch.setattr(chat, "get_embedding", lambda text: FAKE_VECTOR)
     monkeypatch.setattr(chat, "generate_answer", lambda query, chunks: "\n".join(c.content for c in chunks))
 

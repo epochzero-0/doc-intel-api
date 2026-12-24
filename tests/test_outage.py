@@ -11,7 +11,7 @@ import pytest
 from app import chat, main, openai_client
 from app.database import SessionLocal
 from app.models import Document, Request
-from app.processing.embedder import get_embedding
+from app.processing.embedder import get_embedding, get_embeddings
 from app.processing.search import generate_answer
 from tests.conftest import register_and_login, upload
 from tests.test_demo import DEMO_EMAIL, QUERY, add_document, ask, demo_headers, rows  # noqa: F401
@@ -115,6 +115,7 @@ def policy(client, demo_headers, server, monkeypatch):  # noqa: F811
     """A demo document, uploaded with the fake embedding; the questions after it use the real one."""
     doc_id = add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", "14. Motorcycling is excluded.")
     monkeypatch.setattr(main, "get_embedding", get_embedding)
+    monkeypatch.setattr(main, "get_embeddings", get_embeddings)
     monkeypatch.setattr(chat, "get_embedding", get_embedding)
     monkeypatch.setattr(chat, "generate_answer", generate_answer)
     return doc_id
