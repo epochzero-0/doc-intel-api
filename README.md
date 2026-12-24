@@ -12,7 +12,6 @@ settle it, it tells you.
 | Answering | GPT-4o reads the closest pieces and answers | A smaller model first works out which parts apply to your situation, then answers |
 | **Right, out of 40** | 15 | **32** |
 | Cost of 1,000 questions | US$2.94 | US$0.92 |
-| Typical wait | 1.4 seconds | 4.8 seconds |
 
 **[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
 [See the results](https://doc-intel-api.vercel.app/stats) · [Use it from your AI assistant](#use-it-from-your-ai-assistant)
@@ -81,7 +80,7 @@ The first version said "I can't tell" to almost everything. That was the right a
 cover, and those are 10 of its 15.
 
 A second AI model marked the answers against [written rules](eval/rubric.md). I marked 20 by hand to check it, and it agreed on
-18. The costs and times are from the logs of the same runs. All of it is in [`RESULTS.md`](RESULTS.md).
+18. The costs are from the logs of the same runs. All of it is in [`RESULTS.md`](RESULTS.md).
 
 ## What it still gets wrong
 
