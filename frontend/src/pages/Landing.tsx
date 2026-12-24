@@ -10,9 +10,9 @@ import { demoExamples, type DemoAsk } from './demoExamples'
 const REPO = 'https://github.com/epochzero-0/doc-intel-api'
 
 const ASK: { policy: string; name: string }[] = [
+  { policy: 'p463', name: 'US tax guide' },
   { policy: 'fwd', name: 'FWD Travel' },
   { policy: 'sc', name: 'Standard Chartered card cover' },
-  { policy: 'amex', name: 'Amex My Travel Insurance' },
 ]
 
 export default function Landing() {

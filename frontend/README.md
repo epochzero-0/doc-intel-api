@@ -6,7 +6,7 @@ The React site for Doc Intel, live at https://doc-intel-api.vercel.app. What the
 | Page | What it's for |
 |---|---|
 | `/` | Zooms from a 62-page guide to the line that answers, then shows the 40 test questions with their real answers |
-| `/demo` | Ask one of seven travel policies. No account needed |
+| `/demo` | Ask a US tax guide or one of seven travel policies. No account needed |
 | `/stats` | The test results as 40 dots that move: right answers, skills, cost and wait |
 | `/login`, `/register` | Accounts |
 | `/app` | Upload your own files and ask one or all of them. Each citation opens the passage it came from |

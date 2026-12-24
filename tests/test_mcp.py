@@ -204,9 +204,9 @@ def test_extra_arguments_and_a_login_change_nothing(client, server, someone_else
 
 def test_the_demo_accounts_other_documents_stay_out_too(client, demo_headers, singtel, tool, search):  # noqa: F811
     other = add_document(client, demo_headers, DEMO_EMAIL, "private.pdf", SECRET)
-    add_document(client, demo_headers, DEMO_EMAIL, "p463.pdf", SECRET)  # in corpus.csv, but not demo = yes
+    add_document(client, demo_headers, DEMO_EMAIL, "unlisted.pdf", SECRET)  # not in corpus.csv
     assert [d["id"] for d in tool("list_documents").structured_content["result"]] == ["singtel"]
-    for value in ("private", "private.pdf", str(other), "p463"):
+    for value in ("private", "private.pdf", str(other), "unlisted"):
         assert "The ids are: singtel." in error(search(document=value))
     assert "pineapple" not in dump(search(question=SECRET))
 

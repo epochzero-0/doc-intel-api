@@ -1,15 +1,19 @@
 # Doc Intel
 
-Ask a long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
+Ask any long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
 settle it, it tells you.
 
-**On 40 questions about seven real travel insurance policies, it got 32 right. My first version got 15.** That one was built
-the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them to GPT-4o.
+**Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.**
+
+- **The first version** worked the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them
+  to GPT-4o.
+- **This one** keeps a rule together with its heading and page. It searches in the document's words as well as yours, so
+  "scooter" finds "motorcycling". Then it checks each rule against your question before it answers.
 
 Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
 
-**[Try the demo](https://doc-intel-api.vercel.app/demo)**, no account needed ·
-[see the results](https://doc-intel-api.vercel.app/stats) · [ask from Claude](#ask-from-claude)
+**[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
+[see the results](https://doc-intel-api.vercel.app/stats) · [use it from Claude or another AI assistant](#use-it-from-your-ai-assistant)
 
 ![A question about commuting costs, the one page of a 62-page tax guide that settles it, the sentence, and the answer](docs/demo.gif)
 
@@ -18,14 +22,31 @@ Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a 
 More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what went wrong on the way](CHALLENGES.md) ·
 [how it works, where it runs and what it costs](docs/architecture.md)
 
-## Why travel insurance
+## Any PDF, tested on hard ones
 
-"I rented a scooter in Bali and crashed. Does my travel insurance pay?" The policy never says scooter. It says motorcycling,
-as item 14 of a list, and the sentence saying the list isn't covered is on the page before. A search for the question's words
-finds nothing.
+It takes any PDF with text in it, and Word and text files. Nothing in the code that reads, searches and answers is about one
+subject.
 
-The policies are also public, so anyone can check an answer against the page. Nothing in the code is about insurance. On a US
-tax guide it was never tuned on, it went from 6 to 12 right out of 15.
+I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
+scooter in Bali and crashed, does this pay?" and it never says scooter. It says motorcycling, as item 14 of a list, and the
+sentence saying the list isn't covered is on the page before.
+
+To check that it hadn't only learned insurance, I also gave it a US tax guide it was never tuned on. It got 12 of 15 right, and the
+first version got 6.
+
+## Use it from your AI assistant
+
+Doc Intel is also an MCP server. MCP is the open standard for giving an AI assistant tools. Add this address to Claude, or to
+another assistant that takes MCP servers by address. There's no sign-in:
+
+```
+https://d2lsz7byx8f9wk.cloudfront.net/mcp
+```
+
+Then ask about the tax guide or any of the policies. The assistant searches them through Doc Intel, writes the answer itself, and
+links to the page. The scores here are for Doc Intel's own answers, not for what an assistant writes.
+
+[How to add it to Claude](docs/mcp.md)
 
 ## How it works
 
@@ -40,26 +61,13 @@ tax guide it was never tuned on, it went from 6 to 12 right out of 15.
 
 Step 4 helped search the most. On 30 tuning questions, everything needed was found for 19 before it and 27 after.
 
-## Ask from Claude
-
-You can also ask without leaving Claude. Add this address as a custom connector, with no sign-in:
-
-```
-https://d2lsz7byx8f9wk.cloudfront.net/mcp
-```
-
-Then ask about any of the seven policies. Claude searches them through Doc Intel, writes the answer itself, and links to the page.
-It uses MCP, the open standard for giving an AI assistant tools, so other assistants that support it can connect too.
-
-The scores below are for Doc Intel's own answers. Answers that Claude writes haven't been scored.
-[Step by step](docs/mcp.md)
-
 ## How it was tested
 
-80 questions, each checked against the policy. Eleven of them come from real complaints decided by the UK's Financial Ombudsman.
-Half were for tuning. The other half were kept aside and used twice: once for the first version, once for this one.
+80 questions about seven travel policies, each checked against the policy. Eleven come from real complaints decided by the UK's
+Financial Ombudsman. Half were for tuning. The other half were kept aside and used twice: once for the first version, once for
+this one.
 
-| 40 test questions | First version | Now |
+| 40 test questions | First version (basic search + GPT-4o) | Now |
 |---|---|---|
 | Right | 15 | **32** |
 | When the policy has the answer: right | 5 of 30 | **22 of 30** |

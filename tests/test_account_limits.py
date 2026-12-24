@@ -233,11 +233,11 @@ def test_what_reading_an_upload_cost_goes_in_its_row(client, a, monkeypatch):
 
 # --- the demo account
 
-def test_the_demo_account_can_store_seven_and_a_second_copy_of_each(client, monkeypatch):
+def test_the_demo_account_can_store_eight_and_a_second_copy_of_each(client, monkeypatch):
     monkeypatch.setenv("DEMO_USER_EMAIL", "demo@example.com")
     demo = register_and_login(client, "demo@example.com")
     add(cost_usd=1.0, visitor="account:99")  # nor is it stopped by what other accounts spent
-    assert [send(client, demo).status_code for _ in range(14)] == [200] * 14
+    assert [send(client, demo).status_code for _ in range(16)] == [200] * 16
     assert ask(client, demo).json() == BUDGET_USED  # its questions are like anyone's
 
 

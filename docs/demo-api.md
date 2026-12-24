@@ -5,7 +5,7 @@ made up to show the shape.
 
 ## `GET /demo/documents`
 
-The policies to choose from, in display order.
+The documents to choose from, in display order: a US tax guide and seven travel policies.
 
 ```json
 [
@@ -20,7 +20,7 @@ The policies to choose from, in display order.
 ```
 
 `id`, `title`, `publisher`, `pages` and `pdf_url` come from `data/corpus.csv`, rows with `demo` = `yes`. The demo account
-uploads each one as `<id>.pdf`, which is how a row finds its document. A policy that isn't uploaded yet is left out.
+uploads each one as `<id>.pdf`, which is how a row finds its document. One that isn't uploaded yet is left out.
 
 ## `POST /demo/chat`
 
@@ -59,7 +59,7 @@ The same body as `POST /documents/chat`, plus `request_id` and `remaining_today`
 ```
 
 - `[n]` in `answer` is `chunks[n-1]`. An answer can cite several, as `[1][3]`.
-- A citation's link is the policy's `pdf_url` + `#page=` + `page`.
+- A citation's link is the document's `pdf_url` + `#page=` + `page`.
 - `page` and `section` can each be `null`. Without a page, link to the PDF with no `#page`.
 - `reason` is `opening` or `match` today. More values may be added; treat an unknown one as `match`.
 
@@ -91,7 +91,7 @@ Every one has `detail`, a sentence to show as it is. Limits and outages also hav
 
 | Status | `code` | When |
 |---|---|---|
-| 404 | none | No such policy |
+| 404 | none | No such document |
 | 422 | none | `query` empty or too long. FastAPI's shape: `detail` is a list |
 | 429 | `visitor_limit` | 10 questions today from this visitor |
 | 429 | `demo_limit` | The demo's spending for today is used up |

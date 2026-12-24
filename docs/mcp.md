@@ -1,6 +1,7 @@
-# Ask from Claude
+# Use it from your AI assistant
 
-Claude can search the demo's documents itself. Ask it "I rented a scooter in Bali and crashed. Does my DirectAsia policy
+Any assistant that takes a remote MCP server by its address, with no sign-in, can search the demo's documents. The steps below are
+for Claude. Ask it "I rented a scooter in Bali and crashed. Does my DirectAsia policy
 cover it?" and it looks the question up here, then writes the answer from the passages it gets back. There's no login.
 
 The address:

@@ -70,6 +70,14 @@ document doesn't settle the question, and weren't flagged (`RESULTS.md`, "Known 
 
 All OpenAI calls for one question share 40 seconds. After that the person is asked to try again.
 
+## Asking from an AI assistant
+
+`app/mcp_server.py`
+
+The API is also an MCP server, at `/mcp`. It has two tools: one lists the demo's documents, and the other runs the same search and
+returns the passages with their pages and links. The assistant writes the answer. It can't reach files uploaded by signed-in users.
+Everyone together gets 30 searches a day, paid from the demo's budget. How to connect: [`mcp.md`](mcp.md).
+
 ## What is stored
 
 | Table | Holds |

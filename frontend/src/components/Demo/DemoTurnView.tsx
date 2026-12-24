@@ -9,7 +9,7 @@ import Feedback from './Feedback'
 type Source = { n: number; chunk: DemoChunk }
 
 const place = (c: DemoChunk) =>
-  [c.section, c.page !== null && `p. ${c.page}`].filter(Boolean).join(', ') || 'Policy document'
+  [c.section, c.page !== null && `p. ${c.page}`].filter(Boolean).join(', ') || 'Document'
 
 const pdfLink = (policy: DemoPolicy, c: DemoChunk) =>
   c.page === null ? policy.pdf_url : `${policy.pdf_url}#page=${c.page}`
@@ -28,7 +28,7 @@ function SourceItem({ source: { n, chunk }, policy, query }: { source: Source; p
           className="rounded-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
         >
           {place(chunk)}
-          <span className="sr-only">, opens the policy PDF in a new tab</span>
+          <span className="sr-only">, opens the PDF in a new tab</span>
           <span aria-hidden> ↗</span>
         </a>
         <p className={`max-w-full whitespace-pre-wrap break-words leading-relaxed text-muted ${open ? '' : 'line-clamp-3'}`}>
@@ -118,7 +118,7 @@ export default function DemoTurnView({ turn, isWorking, onRetry }: { turn: DemoT
       {/* The page's own status line announces this one. */}
       {turn.status === 'working' && (
         <div aria-hidden>
-          <Working>Reading the policy</Working>
+          <Working>Reading the document</Working>
         </div>
       )}
 
