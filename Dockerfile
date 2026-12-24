@@ -1,6 +1,8 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Each thread can get its own pool of memory, and what's freed there is slow to go back to the system
+ENV MALLOC_ARENA_MAX=2
 WORKDIR /srv
 
 COPY requirements.txt .
