@@ -1,0 +1,21 @@
+load,version,round,uploads_so_far,peak_mb,held_after_mb
+real policies,before,1,6,509,447
+real policies,before,2,12,569,500
+real policies,before,3,18,614,519
+real policies,before,4,24,614,514
+real policies,before,5,30,638,543
+real policies,before,6,36,664,556
+real policies,after,1,6,462,373
+real policies,after,2,12,490,393
+real policies,after,3,18,503,393
+real policies,after,4,24,517,403
+real policies,after,5,30,531,402
+real policies,after,6,36,539,412
+largest files allowed,before,1,6,607,541
+largest files allowed,before,2,12,706,609
+largest files allowed,before,3,18,754,680
+largest files allowed,before,4,24,825,671
+largest files allowed,after,1,6,498,381
+largest files allowed,after,2,12,577,427
+largest files allowed,after,3,18,589,428
+largest files allowed,after,4,24,630,435

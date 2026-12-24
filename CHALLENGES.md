@@ -81,5 +81,12 @@ is short, the work isn't. A 52 KB PDF did something similar with time, and was s
 So a small file isn't always a cheap one. The app now checks how wide a table claims to be, and how much a page unpacks to, before it
 reads either. Both files are refused in seconds, and all eight real documents still pass.
 
-Someone could still find a trick I didn't think of. The answer to that is a memory limit on the API's container, so that the API
-restarts and the database keeps running. That isn't in place yet.
+Someone could still find a trick I didn't think of, so the API also needed a memory limit of its own, to protect the database beside
+it. I was going to set 600 MB. Then I measured on my laptop, and 36 uploads of real documents in a row reached 664 MB, because the
+app held on to memory after each file. Handing it back after every file, and letting the app's threads share fewer pools of it,
+brought that down to 539 MB. The largest files I allow went from 825 to 630 MB. It still creeps up a little with each round
+([every round](runs/memory.csv)).
+
+The limit is 700 MB, plus 300 MB on disk. To test it, I switched off the column check and uploaded the 300-million-column file. The
+process reading it was killed and replaced within a second. For the next minute every one of 71 requests was answered, and the
+database never restarted. The file itself stays marked as processing, which is a loose end.
