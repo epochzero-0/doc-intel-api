@@ -49,13 +49,12 @@ def word(text="Rule 1."):
 
 
 def repacked(data, **parts):
-    """The .docx with these parts put in; __ stands for /."""
+    """The .docx with these parts put in or replaced; __ stands for / and _xml for .xml."""
+    parts = {name.replace("__", "/").replace("_xml", ".xml"): body for name, body in parts.items()}
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
-        for name in old.namelist():
-            new.writestr(name, old.read(name))
-        for name, body in parts.items():
-            new.writestr(name.replace("__", "/"), body)
+        for name, body in {**{name: old.read(name) for name in old.namelist()}, **parts}.items():
+            new.writestr(name, body)
     return out.getvalue()
 
 
@@ -211,6 +210,57 @@ def test_a_zip_bomb_that_lies_about_its_size_never_unpacks_past_the_lie(client, 
             except zipfile.BadZipFile:
                 pass  # the checksum doesn't match
     assert send(client, a, "a.docx", bomb).status_code == 200
+
+
+def page_drawing(instructions):
+    """One page drawn by these instructions."""
+    with fitz.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 400), "x")
+        doc.update_stream(page.get_contents()[0], instructions)
+        return doc.tobytes(deflate=True)
+
+
+LINE = b"(the rules of this cover apply to all) Tj T* "
+
+
+@pytest.mark.parametrize("instructions", [
+    b"BT /helv 9 Tf 1 0 0 1 72 400 Tm " + LINE * 600 + b"ET",  # 22,200 characters, over each other
+    b"BT /helv 9 Tf 1 0 0 1 72 400 Tm " + LINE * 400_000 + b"ET",  # 52 KB that would take minutes to read
+    b"0 0 m 9 9 l S " * 400_000])
+def test_a_page_made_to_be_slow_to_read_is_refused(client, a, instructions):
+    start = time.perf_counter()
+    r = send(client, a, "a.pdf", page_drawing(instructions))
+    assert answer(r) == (413, {"code": "too_much_text", "detail": "Page 1 of this PDF holds too much to read."})
+    assert time.perf_counter() - start < 5
+
+
+def test_a_full_page_is_taken(client, a):
+    body = b"BT /helv 9 Tf 9 TL 1 0 0 1 72 780 Tm " + LINE * 85 + b"ET"
+    assert send(client, a, "a.pdf", page_drawing(body)).status_code == 200
+    assert stored() == ["completed"]
+
+
+def table(span):
+    """A .docx with a table whose first cell has this inside its properties."""
+    file = io.BytesIO()
+    d = docx.Document()
+    d.add_table(2, 2).cell(0, 0).text = "Limit"
+    d.save(file)
+    with zipfile.ZipFile(file) as parts:
+        xml = parts.read("word/document.xml").replace(b"<w:tcPr>", b"<w:tcPr>" + span, 1)
+    return repacked(file.getvalue(), word__document_xml=xml)
+
+
+@pytest.mark.parametrize("span, status", [
+    (b'<w:gridSpan w:val="2"/>', 200), (b'<w:gridSpan w:val="63"/>', 200), (b'<w:gridSpan w:val="64"/>', 413),
+    (b'<w:gridSpan w:val="300000000"/>', 413), (b"<w:gridSpan w:val='300000000'></w:gridSpan>", 413),
+    (b'<w:gridSpan w:val="&#51;00000000"/>', 413)])
+def test_a_cell_that_claims_to_span_millions_of_columns_is_refused(client, a, span, status):
+    r = send(client, a, "a.docx", table(span))
+    assert r.status_code == status
+    if status == 413:
+        assert r.json()["detail"] == "This file has a table that is too wide to read."
 
 
 # --- a file inside every limit that turns into too much

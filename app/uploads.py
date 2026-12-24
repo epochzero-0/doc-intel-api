@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 import zipfile
+import zlib
 from typing import BinaryIO
 
 import fitz  # PyMuPDF
@@ -99,13 +100,55 @@ def _check_pdf(path: str) -> None:
                           f"This PDF has {doc.page_count:,} pages. The most is {limits.FILE_PAGES}.")
 
 
+        chars = 0
+        for page in doc:
+            if _unpacked(page) > limits.PAGE_UNPACKED_MB * MB:
+                raise page_too_full(page)
+            on_page = len(page.get_text())
+            if on_page > limits.PAGE_CHARS:
+                raise page_too_full(page)
+            chars += on_page
+        if chars > limits.FILE_CHARS:
+            raise too_much_text()
+
+
+def page_too_full(page) -> Refused:
+    return Refused(413, "too_much_text", f"Page {page.number + 1} of this PDF holds too much to read.")
+
+
+def _unpacked(page) -> int:
+    """The bytes of instructions that draw the page, not unpacking more than is needed to tell it's too many."""
+    most, total = limits.PAGE_UNPACKED_MB * MB, 0
+    for xref in {*page.get_contents(), *(form[0] for form in page.get_xobjects())}:
+        raw = page.parent.xref_stream_raw(xref) or b""
+        if "FlateDecode" in page.parent.xref_get_key(xref, "Filter")[1]:
+            try:
+                raw = zlib.decompressobj().decompress(raw, most + 1)
+            except zlib.error:
+                pass  # PyMuPDF reads what it can of a damaged one
+        total += len(raw)
+        if total > most:
+            break
+    return total
+
+
+GRID = re.compile(rb"<[^/>][^>]*?grid(?:Span|Before|After)\b[^>]*>")
+COLUMNS = re.compile(rb"""val\s*=\s*["'](\d{1,2})["']""")
+
+
 def _check_docx(path: str) -> None:
     with zipfile.ZipFile(path) as parts:
         # The sizes the file declares. zipfile never unpacks more than that, whatever the part really holds.
         if sum(part.file_size for part in parts.infolist()) > limits.DOCX_UNPACKED_MB * MB:
             raise Refused(413, "file_too_big",
                           f"This file unpacks to over {limits.DOCX_UNPACKED_MB} MB. Try it with fewer pictures.")
-        text = re.sub(rb"<[^>]*>", b"", parts.read("word/document.xml"))
+        xml = parts.read("word/document.xml")
+    # python-docx repeats a cell once for every column it says it spans
+    for tag in GRID.findall(xml):
+        columns = COLUMNS.search(tag)
+        if not columns or int(columns.group(1)) > limits.DOCX_COLUMNS:
+            raise Refused(413, "file_too_big", "This file has a table that is too wide to read.")
+    text = re.sub(rb"<[^>]*>", b"", xml)
     if len(text.decode("utf-8", "replace")) > limits.FILE_CHARS:
         raise too_much_text()
 

@@ -36,6 +36,11 @@ FILE_MB = 5
 FILE_PAGES = 100
 FILE_CHARS = 600_000  # about 100 pages: the densest policy or tax guide in data/corpus.csv has 4,600 a page
 DOCX_UNPACKED_MB = 20
+# Files made to be slow or huge to read. The fullest page in data/corpus.csv has 6,068 characters and 0.3 MB of drawing
+# instructions, and Word allows a table 63 columns.
+PAGE_CHARS = 20_000
+PAGE_UNPACKED_MB = 5
+DOCX_COLUMNS = 63
 # What a file may turn into once it's read. The longest document in data/corpus.csv makes 422 passages, 308,507
 # characters in all, 1,426 in the longest.
 PASSAGES = 2000
