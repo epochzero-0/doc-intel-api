@@ -53,7 +53,9 @@ IMAGE="$1"
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${IMAGE%%/*}"
 docker pull "$IMAGE"
 docker rm -f api 2>/dev/null || true
-docker run -d --name api --network docintel --restart unless-stopped -p 80:8000 \
+# Reading the largest files allowed peaks near 630 MB. Past 700 MB it uses swap, and past 1000 the process reading the file
+# is killed and started again, so Postgres next to it is left alone.
+docker run -d --name api --network docintel --restart unless-stopped --memory 700m --memory-swap 1000m -p 80:8000 \
   -e SSM_PREFIX="$SSM_PREFIX" -e AWS_REGION="$REGION" -e AWS_DEFAULT_REGION="$REGION" \
   --log-driver awslogs --log-opt awslogs-region="$REGION" \
   --log-opt awslogs-group="$LOG_GROUP" --log-opt awslogs-stream=api \
