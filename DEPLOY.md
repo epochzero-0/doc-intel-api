@@ -116,8 +116,6 @@ questions, or if that score is outside `eval/floor.json`. It reads the committed
 needs no OpenAI key and costs nothing. When it says `BLOCKED`, score the code (`eval/run.py`, then `eval/judge.py`) and
 commit the logs. Lower the floor only as a decision of its own, in its own commit.
 
-It is off until `eval/floor.json` exists. To switch it on, delete the line `if: false` in `.github/workflows/ci.yml`.
-
 ## Roll back
 
 `0489cce` is the last version before the demo. Server:
