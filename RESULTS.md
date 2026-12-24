@@ -94,7 +94,10 @@ Answers where they differ: 2 (q053, q071).
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
 | `judge-trial-now.a1f1dac0.jsonl` | 0.0114 |
 | `reading-dev.jsonl` | 0.0079 |
+| `search-dev.jsonl` | 0.0166 |
 | `sections-dev.jsonl` | 0.1158 |
 | `trial-baseline.jsonl` | 0.0087 |
 | `trial-now.jsonl` | 0.0087 |
-| **All runs** | **0.9594** of 5.00 |
+| `trial-search-1.jsonl` | 0.0696 |
+| `trial-search-2.jsonl` | 0.0375 |
+| **All runs** | **1.0831** of 5.00 |

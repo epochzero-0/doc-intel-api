@@ -23,15 +23,17 @@ SCOOTER_RULE = {"singtel": "14. Motorcycling", "directasia": "motorcycling unles
 
 # name: (what it is compared with, the steps that are on, constants of app/processing it changes)
 VARIANTS = {
-    "base": (None, "", {}),
-    "fill": ("base", "fill", {}),
-    "keyword": ("fill", "fill keyword", {}),
-    "reword": ("fill", "fill reword", {}),
-    "keyword+reword": ("keyword", "fill keyword reword", {}),
-    "rerank": ("fill", "fill rerank", {}),
-    "keyword+rerank": ("keyword", "fill keyword rerank", {}),
-    "reword+rerank": ("reword", "fill reword rerank", {}),
-    "all": ("keyword+reword", "fill keyword reword rerank", {}),
+    "vector only": (None, "", {}),
+    "+ fill": ("vector only", "fill", {}),
+    "+ keyword": ("+ fill", "fill keyword", {}),
+    "+ reword": ("+ keyword", "fill keyword reword", {}),
+    "+ rerank": ("+ reword", "fill keyword reword rerank", {}),
+    "all four again": ("+ rerank", "fill keyword reword rerank", {}),
+    "all but fill": ("+ rerank", "keyword reword rerank", {}),
+    "all but keyword": ("+ rerank", "fill reword rerank", {}),
+    "all but reword": ("+ rerank", "fill keyword rerank", {}),
+    "rerank reads 20": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 20}),
+    "rerank reads 40": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 40}),
 }
 
 
