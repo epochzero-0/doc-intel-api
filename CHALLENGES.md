@@ -68,13 +68,18 @@ waiting question was holding a database connection, and there were 15. With 40, 
 server runs two copies of the app on 1 GB of memory, and that would mean 80 connections. I chose 20 each. The demo has a daily
 budget, so it is unlikely to see 45 at once.
 
-## The 36 KB Word file
+## A tiny file that fills the memory
 
-Uploads had no limits, so a stranger could have sent a file big enough to stop the server. 5 MB and 100 pages seemed to settle
-it, until I tested files made to get past that. A 36 KB Word document with one table cell claiming to span 300 million columns
-took more than 1.2 GB of memory to open, because the library repeats a cell once for every column it says it covers. A 52 KB PDF
-was still being read after a minute.
+Uploads had no limits, so a stranger could have sent a file big enough to stop the server. I set 5 MB and 100 pages, then made files
+to get past that.
 
-A file's size says little about what it costs to read. There are now limits on what a page may unpack to and how wide a table may
-be, and all eight real documents still pass. A determined person could still build something odd enough. The answer to that is a
-memory limit on the API's container, so that the API restarts and the database keeps running. That isn't in place yet.
+One was a Word document with a single table cell that says it is 300 million columns wide. Saying so takes one short line, so the
+file is only 36 KB. But the library that reads Word files believes it, and builds a list with an entry for every column. Opening the
+file used more than 1.2 GB of memory, and the whole server has 1 GB. It's a note that says "write this word 300 million times": the note
+is short, the work isn't. A 52 KB PDF did something similar with time, and was still being read after a minute.
+
+So a small file isn't always a cheap one. The app now checks how wide a table claims to be, and how much a page unpacks to, before it
+reads either. Both files are refused in seconds, and all eight real documents still pass.
+
+Someone could still find a trick I didn't think of. The answer to that is a memory limit on the API's container, so that the API
+restarts and the database keeps running. That isn't in place yet.
