@@ -3,7 +3,7 @@
 Ask any long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
 settle it, it tells you.
 
-**On 40 test questions about long, real documents, it got 32 right. My first version got 15.** That one was built
+**Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.** That one was built
 the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them to GPT-4o.
 
 Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
@@ -20,7 +20,7 @@ More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what we
 
 ## Any PDF, tested on hard ones
 
-It works on any PDF, Word or text file: a lease, a manual, a tax guide. No code that reads, searches or answers mentions a
+It takes any PDF with text in it, and Word and text files. Nothing in the code that reads, searches and answers is about one
 subject.
 
 I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
@@ -45,8 +45,9 @@ Step 4 helped search the most. On 30 tuning questions, everything needed was fou
 
 ## How it was tested
 
-80 questions about seven travel policies, each checked against the policy. Eleven of them come from real complaints decided by the UK's Financial Ombudsman.
-Half were for tuning. The other half were kept aside and used twice: once for the first version, once for this one.
+80 questions about seven travel policies, each checked against the policy. Eleven come from real complaints decided by the UK's
+Financial Ombudsman. Half were for tuning. The other half were kept aside and used twice: once for the first version, once for
+this one.
 
 | 40 test questions | First version (basic search + GPT-4o) | Now |
 |---|---|---|
