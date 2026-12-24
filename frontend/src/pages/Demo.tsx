@@ -21,7 +21,7 @@ function announcement(turn: DemoTurn | undefined) {
   if (turn.status === 'working') return 'Reading the policy'
   if (turn.status === 'error') return turn.error ?? ''
   const text = turn.result?.answer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '') ?? ''
-  return turn.result?.refused ? `This document doesn't answer that. ${text}` : `Answer: ${text}`
+  return turn.result?.refused ? `The document doesn't settle this. ${text}` : `Answer: ${text}`
 }
 
 export default function Demo() {

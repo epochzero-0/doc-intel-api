@@ -65,14 +65,16 @@ The same body as `POST /documents/chat`, plus `request_id` and `remaining_today`
 
 ### 200, a refusal
 
-The document doesn't answer the question. `chunks` holds what was searched, and can be empty.
+The document doesn't settle the question. `answer` opens with the sentence below, and can go on to a related rule or to
+the nearest sections. It can cite passages: `[n]` still means `chunks[n-1]`. `chunks` holds what was searched, and can be
+empty.
 
 ```json
 {
   "request_id": "a1b7c3d9e5f04b6a8c2d1e0f9a8b7c6d",
   "remaining_today": 8,
   "refused": true,
-  "answer": "This document doesn't say what the policy costs. The nearest sections are Schedule of Benefits (p. 2) and Premium (p. 9).",
+  "answer": "I don't have enough information in your documents to settle this. Nearest sections: Schedule of Benefits (p. 2); Premium (p. 9).",
   "metadata": {
     "total_chunks_found": 1,
     "sources": [{"document_id": 12, "filename": "singtel.pdf"}],

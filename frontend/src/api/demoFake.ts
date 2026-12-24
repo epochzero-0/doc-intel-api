@@ -3,7 +3,7 @@ import type { DemoAnswer, DemoChunk, DemoPolicy, Stats, StatsCounts, StatsDay } 
 
 // Development only: answers the /demo routes and /stats with the shapes in docs/demo-api.md. It is all made up.
 // /demo?fake=<case> picks what comes back:
-//   chat       refusal, refusal-empty, multi, null-page, null-section, null-both, no-chunks, long, last,
+//   chat       refusal, refusal-cited, refusal-empty, multi, null-page, null-section, null-both, no-chunks, long, last,
 //              visitor_limit, demo_limit, answer_unavailable, not_found, invalid, gateway, offline, slow
 //   documents  docs-empty, docs-offline, docs-slow
 //   feedback   feedback-404, feedback-offline
@@ -58,13 +58,13 @@ function reply(over: Partial<DemoAnswer>, chunks: DemoChunk[]): DemoAnswer {
   }
 }
 
-const refusal = (chunks: DemoChunk[]) =>
+const REFUSAL = "I don't have enough information in your documents to settle this."
+
+const refusal = (chunks: DemoChunk[], more = 'Nearest sections: Schedule of Benefits (p. 2); Premium (p. 9).') =>
   reply(
     {
       refused: true,
-      answer: chunks.length
-        ? "This document doesn't say what the policy costs. The nearest sections are Schedule of Benefits (p. 2) and Premium (p. 9)."
-        : "This document doesn't say what the policy costs.",
+      answer: chunks.length ? `${REFUSAL} ${more}` : REFUSAL,
     },
     chunks,
   )
@@ -89,6 +89,8 @@ function chat(fake: string, query: string): [number, unknown] {
   switch (fake) {
     case 'refusal':
       return [200, refusal([schedule])]
+    case 'refusal-cited':
+      return [200, refusal([schedule, chunk()], 'It does exclude claims arising from motorcycling [2].')]
     case 'refusal-empty':
       return [200, refusal([])]
     case 'null-page':
