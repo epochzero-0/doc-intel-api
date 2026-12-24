@@ -15,11 +15,14 @@ from sqlalchemy import inspect, text
 from app import chat, limits, main, mcp_server, openai_client
 from app.database import Base, SessionLocal, engine
 from app.models import Chunk
+from app.processing import search as app_search
 from app.processing.embedder import get_embedding
+from app.processing.search import Steps
 from tests.conftest import SECRET, register_and_login
 from tests.fake_openai import FakeOpenAI
 from tests.test_demo import DEMO_EMAIL, add, add_document, ask, demo_headers, rows, singtel, someone_elses  # noqa: F401
 
+ALL_STEPS = Steps(fill=True, keyword=True, reword=True, rerank=True)
 QUESTION = "Is a scooter crash covered?"
 LONG = " ".join(f"{n}. Rule number {n} of this document, and what it says about case {n * 7}." for n in range(1, 160))
 
@@ -120,9 +123,11 @@ def test_the_list_is_the_demos_list(client, tool, singtel, protocol):  # noqa: F
     assert [d["id"] for d in listed] == ["singtel"]
 
 
+@pytest.mark.parametrize("steps", [Steps(), Steps(fill=True, keyword=True)])  # the other two call OpenAI
 @pytest.mark.parametrize("question", [QUESTION, "What is rule number 80?", "Who can claim, and when?"])
 def test_a_search_returns_the_passages_the_apps_own_answer_is_written_from(
-        client, demo_headers, search, protocol, question):  # noqa: F811
+        client, demo_headers, search, protocol, question, steps, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(app_search, "STEPS", steps)
     doc_id = add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
     with SessionLocal() as db:
         for chunk in db.query(Chunk).filter(Chunk.document_id == doc_id):
@@ -141,6 +146,17 @@ def test_questions_find_different_passages(client, demo_headers, search):  # noq
     with SessionLocal() as db:
         assert db.query(Chunk).filter(Chunk.document_id == doc_id).count() >= 8  # more than a search returns
     assert search(question="a").structured_content != search(question="b").structured_content
+
+
+def test_the_question_itself_reaches_the_keyword_search(client, demo_headers, search, monkeypatch):  # noqa: F811
+    """select_context runs without it and says nothing, so an adapter that dropped it would only find less."""
+    asked = []
+    monkeypatch.setattr(app_search, "STEPS", Steps(fill=True, keyword=True))
+    real = app_search.keyword_ids
+    monkeypatch.setattr(app_search, "keyword_ids", lambda db, words, **k: asked.append(words) or real(db, words, **k))
+    add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    assert not search(question="What is rule number 80?").is_error
+    assert asked == ["What is rule number 80?"]
 
 
 def test_the_link_opens_the_page_when_it_is_known(client, singtel, search):  # noqa: F811
@@ -225,9 +241,21 @@ def test_a_spent_budget_stops_a_search_in_words(search, singtel):  # noqa: F811
     assert "The demo has used its budget for today. It resets at midnight UTC." in error(search())
 
 
+class FakeModel(FakeOpenAI):
+    """Also plays the small model that rewords a question and puts the passages in order."""
+
+    def reply(self, path, body):
+        reply = super().reply(path, body)
+        if path.endswith("/chat/completions"):
+            asked_for = body["response_format"]["json_schema"]["name"]
+            reply["choices"][0]["message"]["content"] = json.dumps(
+                {asked_for: {"searches": ["the rule in other words"], "passages": [4, 2]}[asked_for]})
+        return reply
+
+
 @pytest.fixture
 def openai(monkeypatch):
-    fake = FakeOpenAI()
+    fake = FakeModel()
     monkeypatch.setattr(openai_client, "client", openai_client.client.with_options(base_url=fake.url))
     monkeypatch.setattr(mcp_server, "get_embedding", get_embedding)
     yield fake
@@ -244,6 +272,31 @@ def test_a_search_is_logged_with_its_cost_and_without_its_question(search, singt
     assert (row.question, row.visitor, row.refused) == (None, "mcp", None)
     assert (row.tokens_in, row.tokens_out, row.cost_usd) == (10, 0, pytest.approx(10 * 0.02 / 1e6))
     assert [path for path, _ in openai.requests] == ["/v1/embeddings"]  # no answer is paid for
+
+
+def test_the_small_models_calls_are_in_the_rows_cost_and_in_the_budget(
+        client, demo_headers, search, openai, monkeypatch):  # noqa: F811
+    add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    monkeypatch.setattr(app_search, "STEPS", ALL_STEPS)
+    assert not search().is_error
+    row = rows()[-1]
+    # 2 embeddings of 10 tokens; 2 model calls of 1000 in and 100 out
+    cost = (20 * 0.02 + 2000 * 0.10 + 200 * 0.50) / 1e6
+    assert openai.count("/embeddings") == openai.count("/chat/completions") == 2
+    assert set(row.ms_steps) == {"embed", "reword", "embed_reworded", "rerank", "search"}
+    assert (row.tokens_in, row.tokens_out, row.cost_usd) == (2020, 200, pytest.approx(cost))
+
+    monkeypatch.setattr(limits, "USD_PER_DAY", limits.USD_HELD + cost / 2)
+    assert "used its budget" in error(search())
+
+
+def test_a_search_still_returns_passages_when_the_small_model_fails(
+        client, demo_headers, search, openai, monkeypatch):  # noqa: F811
+    add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    monkeypatch.setattr(app_search, "STEPS", ALL_STEPS)
+    openai.fail, openai.fail_path = (500, {"error": {"message": "down"}}), "/chat/completions"
+    assert len(search().structured_content["passages"]) == app_search.OPENING_CHUNKS + app_search.KEPT_CHUNKS
+    assert rows()[-1].status == 200
 
 
 def test_openai_down_is_a_plain_message_and_does_not_use_up_a_search(search, singtel, openai):  # noqa: F811

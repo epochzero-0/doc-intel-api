@@ -30,11 +30,10 @@ mcp = MCPServer(
     "doc-intel",
     title="Doc-Intel",
     instructions=(
-        "Searches a small set of public documents. Call list_documents for the ids, then search_document. It matches "
-        "wording, so ask about the rule in the general terms a formal document uses, not in the person's own story. "
-        "Answer only from the passages it returns, and cite each one by its page and link when it has a page. Passages "
-        "can hold part of a rule: if they don't settle the question, search once or twice more in other words, then "
-        "say the document doesn't settle it."),
+        "Searches a small set of public documents. Call list_documents for the ids, then search_document. Answer only "
+        "from the passages it returns, and cite each one by its page and link when it has a page. Passages can hold "
+        "part of a rule: if they don't settle the question, search once or twice more in other words, then say the "
+        "document doesn't settle it."),
     log_level=None,  # main.py sets up logging
     subscriptions=False,  # nothing here changes, so nobody needs to hold a stream open
 )
@@ -56,7 +55,8 @@ class SearchResult(BaseModel):
 def find_passages(db: Session, question: str, *, user_id: int, doc_id: int) -> list[Chunk]:
     """The passages the app's own answer would be written from, in the same order. Keep it in step with
     chat.answer_question(); tests/test_mcp.py compares the two."""
-    return [c for c, _ in select_context(db, get_embedding(question), user_id=user_id, doc_id=doc_id)]
+    return [c for c, _ in select_context(
+        db, get_embedding(question), user_id=user_id, doc_id=doc_id, question=question)]
 
 
 def pdf_link(url: str, page: int | None) -> str:
@@ -75,11 +75,10 @@ def search_document(
     document: Annotated[str, Field(description="An id from list_documents")],
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=QUESTION_CHARS),
-        Field(description="One short question about one rule, in the general terms the document would use for it, "
-                          "without names, places or the story behind it")],
+        Field(description="The person's question, with the facts that could matter to the answer and no names")],
 ) -> SearchResult:
     """Finds the passages of one document closest to a question, each with its page, section and a link to the PDF at
-    that page. It returns passages, not an answer."""
+    that page. The first ones are the document's opening, whatever the question. It returns passages, not an answer."""
     question = question.replace("\x00", " ")  # Postgres can't take one
     with SessionLocal() as db, time_limit(openai_client.QUESTION_S):
         user_id, documents = demo_documents(db)

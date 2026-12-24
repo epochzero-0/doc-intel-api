@@ -33,15 +33,17 @@ claude mcp add --transport http doc-intel <address>
 | Tool | Takes | Returns |
 |---|---|---|
 | `list_documents` | nothing | Each document's `id`, `title` with its version, `publisher`, `pages` and `pdf_url` |
-| `search_document` | `document`, an id from the list; `question`, 1 to 500 characters | The passages the demo would answer from, each with its `text`, `page`, `section`, and a `link` to the PDF at that page |
+| `search_document` | `document`, an id from the list; `question`, 1 to 500 characters | Up to 7 passages, the same ones the demo would answer from, each with its `text`, `page`, `section`, and a `link` to the PDF at that page |
 
 - It returns passages, not an answer. Claude writes the answer, so check it against the linked page.
+- The first two passages are the document's opening, whatever was asked.
+- `page` is where the passage starts, so what you're looking for can be on the next one.
 - `page` and `section` are `null` when they aren't known. The link then opens the PDF at its start.
 - Both tools only read, and only reach the demo's documents. Files uploaded by signed-in users can't be listed or searched.
 - Everyone together gets a fixed number of searches a day: `SEARCHES_PER_DAY` in `app/limits.py`. Claude asks from
   Anthropic's servers, so its users can't be counted apart. Searches also count toward the demo's daily budget. Past
   either limit the tool says so, and that it resets at midnight UTC.
-- The question goes to OpenAI to be turned into a vector. This app logs the time, the cost and which passages were found,
+- The question goes to OpenAI, which helps find the passages. This app logs the time, the cost and which passages were found,
   not the question.
 
 ## Setting it up on a server

@@ -34,6 +34,8 @@ Correct by type of question:
 | answers-luna-dev | 25 of 40 | 33 of 40 | 0 of 10 | 14 of 30 | 17 of 30 | 25 of 30 |
 | answers-terra-dev | 25 of 40 | 35 of 40 | 0 of 10 | 15 of 30 | 17 of 30 | 25 of 30 |
 | answers-4o-dev | 24 of 40 | 23 of 40 | 1 of 10 | 8 of 30 | 17 of 30 | 25 of 30 |
+| search-final-dev | 17 of 40 | 34 of 40 | 0 of 10 | 16 of 30 | 27 of 30 | 14 of 30 |
+| combined-dev | 33 of 40 | 32 of 40 | 2 of 10 | 5 of 30 | 27 of 30 | 29 of 30 |
 
 Correct by type of question:
 
@@ -44,6 +46,8 @@ Correct by type of question:
 | answers-luna-dev | 4 of 8 | 4 of 8 | 6 of 7 | 1 of 7 | 10 of 10 |
 | answers-terra-dev | 4 of 8 | 4 of 8 | 4 of 7 | 3 of 7 | 10 of 10 |
 | answers-4o-dev | 4 of 8 | 3 of 8 | 6 of 7 | 2 of 7 | 9 of 10 |
+| search-final-dev | 1 of 8 | 1 of 8 | 5 of 7 | 0 of 7 | 10 of 10 |
+| combined-dev | 7 of 8 | 7 of 8 | 7 of 7 | 4 of 7 | 8 of 10 |
 
 | Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -52,6 +56,8 @@ Correct by type of question:
 | answers-luna-dev | 2,844 | 4,078 | 0.27 | `gpt-6-luna`, `text-embedding-3-small` | `61cbf12` | `a61f9c760b08` |
 | answers-terra-dev | 4,453 | 5,755 | 2.49 | `gpt-6.1-terra`, `text-embedding-3-small` | `1a2de7c` | `53225f1945ae` |
 | answers-4o-dev | 2,455 | 3,673 | 5.36 | `gpt-4o`, `text-embedding-3-small` | `d4e059f` | `c49a42a6b76f` |
+| search-final-dev | 5,098 | 6,088 | 4.25 | `gpt-4o`, `gpt-6-luna`, `text-embedding-3-small` | `3cdfeba` | `545134fa3779` |
+| combined-dev | 6,382 | 8,000 | 0.93 | `gpt-6-luna`, `text-embedding-3-small` | `8fd8bcf` | `024f1ac1eb04` |
 
 | Run | Against | Correct: fixed | Correct: broken | Recall@5: fixed | Recall@5: broken |
 | --- | --- | --- | --- | --- | --- |
@@ -62,6 +68,11 @@ Correct by type of question:
 | answers-terra-dev | answers-luna-dev | 3 (q007, q027, q055) | 3 (q051, q067, q069) | 0 | 0 |
 | answers-4o-dev | baseline-dev | 10 (q011, q017, q021, q027, q029, q043, q045, q055, q061, q069) | 1 (q057) | 5 (q007, q017, q027, q043, q061) | 0 |
 | answers-4o-dev | answers-terra-dev | 2 (q051, q069) | 3 (q003, q007, q057) | 0 | 0 |
+| search-final-dev | baseline-dev | 2 (q023, q029) | 0 | 15 (q001, q007, q013, q015, q017, q023, q027, q041, q043, q053, q055, q061, q063, q065, q071) | 0 |
+| search-final-dev | answers-4o-dev | 2 (q023, q057) | 9 (q011, q017, q021, q027, q043, q045, q055, q061, q069) | 10 (q001, q013, q015, q023, q041, q053, q055, q063, q065, q071) | 0 |
+| combined-dev | baseline-dev | 20 (q003, q011, q013, q015, q017, q021, q023, q027, q029, q041, q043, q045, q053, q055, q061, q063, q065, q067, q069, q071) | 2 (q039, q075) | 15 (q001, q007, q013, q015, q017, q023, q027, q041, q043, q053, q055, q061, q063, q065, q073) | 0 |
+| combined-dev | search-final-dev | 18 (q003, q011, q013, q015, q017, q021, q027, q041, q043, q045, q053, q055, q061, q063, q065, q067, q069, q071) | 2 (q039, q075) | 1 (q073) | 1 (q071) |
+| combined-dev | answers-luna-dev | 10 (q013, q015, q023, q027, q041, q053, q055, q063, q065, q071) | 2 (q039, q075) | 10 (q001, q013, q015, q023, q041, q053, q055, q063, q065, q073) | 0 |
 
 ## Ways to split the documents
 
@@ -74,6 +85,28 @@ Compared on the dev questions the documents answer, by recall@5 alone, with no a
 | `reading-dev` | 1,100 characters | 17 of 30 | 1,034 | `656c0c5` |
 | `reading-dev` | 1,600 characters | 16 of 30 | 962 | `656c0c5` |
 | `reading-dev` | 1,100, title on every passage | 16 of 30 | 1,037 | `656c0c5` |
+
+## Ways to search
+
+Compared on the dev questions the documents answer, by where the right passages land, with no answers written. Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the same search can move by a question or two. The app does all four, and gives the answering model seven passages: the document's first two and the five best matches. The costs here leave out OpenAI's charge for writing its prompt cache, at most a quarter more on what the small model reads; the runs above include it.
+
+The scooter question ("I rented a scooter in Bali and crashed. Does my travel insurance pay?") isn't one of the 40. Its column is the place of the motorcycling rule for DirectAsia, Etiqa and Singtel.
+
+`search-dev`, commit `c6351a0`:
+
+| Search | Against | Recall@5 | Recall@6 | Recall@5: fixed | Recall@5: broken | Scooter rule | Search p50 ms | Search p95 ms | Search US$ per 1,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| vector only: nearest by vector, as before | – | 17 of 30 | 17 of 30 | – | – | not found, not found, not found | 62 | 67 | 0.00 |
+| + fill: and an opening passage no longer uses up a match's place | vector only | 17 of 30 | 19 of 30 | 0 | 0 | not found, not found, not found | 93 | 102 | 0.00 |
+| + keyword: and Postgres keyword search | + fill | 19 of 30 | 21 of 30 | 2 (q041, q065) | 0 | not found, not found, not found | 135 | 173 | 0.00 |
+| + reword: and the question reworded three ways | + keyword | 19 of 30 | 19 of 30 | 2 (q013, q073) | 2 (q043, q065) | 6, 9, 10 | 2,334 | 3,440 | 0.05 |
+| + rerank: and the best 30 put in order by a small model | + reword | 27 of 30 | 28 of 30 | 8 (q001, q015, q023, q033, q043, q053, q055, q065) | 0 | 6, 7, 3 | 3,536 | 5,039 | 0.45 |
+| all four again: the same once more, to see how much a repeat moves | + rerank | 26 of 30 | 28 of 30 | 1 (q063) | 2 (q023, q033) | 5, 4, 3 | 3,544 | 5,151 | 0.45 |
+| all but fill: without the freed places | + rerank | 27 of 30 | 27 of 30 | 1 (q063) | 1 (q033) | 5, 4, 3 | 3,542 | 4,971 | 0.50 |
+| all but keyword: without keyword search | + rerank | 25 of 30 | 25 of 30 | 0 | 2 (q053, q055) | 5, 4, 3 | 3,448 | 4,518 | 0.48 |
+| all but reword: without the rewording | + rerank | 25 of 30 | 27 of 30 | 0 | 2 (q015, q033) | not found, not found, not found | 1,310 | 1,759 | 0.47 |
+| rerank reads 20: re-ranking the best 20 | + rerank | 26 of 30 | 26 of 30 | 1 (q063) | 2 (q033, q055) | 5, 3, 3 | 3,515 | 3,911 | 0.39 |
+| rerank reads 40: re-ranking the best 40 | + rerank | 27 of 30 | 29 of 30 | 1 (q063) | 1 (q033) | 4, 3, 3 | 3,399 | 3,907 | 0.65 |
 
 ## Checking the judge
 
@@ -104,6 +137,7 @@ Answers where they differ: 2 (q053, q071).
 | `answers-terra-dev.jsonl` | 0.1026 |
 | `baseline-dev.jsonl` | 0.1233 |
 | `baseline-test.jsonl` | 0.1175 |
+| `combined-dev.jsonl` | 0.0370 |
 | `judge-answers-4o-dev.4e55ca5b.jsonl` | 0.2286 |
 | `judge-answers-luna-dev.4e55ca5b.jsonl` | 0.2762 |
 | `judge-answers-terra-dev.4e55ca5b.jsonl` | 0.2537 |
@@ -111,10 +145,14 @@ Answers where they differ: 2 (q053, q071).
 | `judge-baseline-dev.a1f1dac0.jsonl` | 0.0617 |
 | `judge-baseline-test.4e55ca5b.jsonl` | 0.1449 |
 | `judge-baseline-test.a1f1dac0.jsonl` | 0.0326 |
+| `judge-combined-dev.4e55ca5b.jsonl` | 0.3149 |
+| `judge-search-final-dev.4e55ca5b.jsonl` | 0.1653 |
 | `judge-sections-dev.4e55ca5b.jsonl` | 0.1616 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
 | `judge-trial-now.a1f1dac0.jsonl` | 0.0114 |
 | `reading-dev.jsonl` | 0.0079 |
+| `search-dev.jsonl` | 0.1142 |
+| `search-final-dev.jsonl` | 0.1706 |
 | `sections-dev.jsonl` | 0.1158 |
 | `trial-baseline.jsonl` | 0.0087 |
 | `trial-luna-again.jsonl` | 0.0050 |
@@ -127,4 +165,6 @@ Answers where they differ: 2 (q053, q071).
 | `trial-prompt5-luna-low.jsonl` | 0.0166 |
 | `trial-prompt5-luna-none.jsonl` | 0.0131 |
 | `trial-prompt5-terra-none.jsonl` | 0.0391 |
-| **All runs** | **2.3108** of 5.00 |
+| `trial-search-1.jsonl` | 0.0696 |
+| `trial-search-2.jsonl` | 0.0375 |
+| **All runs** | **3.2200** of 5.00 |

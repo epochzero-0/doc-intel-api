@@ -9,11 +9,13 @@ import sys
 
 import runlog
 import score
+import searching
 from runlog import ROOT, TRIAL, Log
 from score import names, of
 
 RESULTS = ROOT / "RESULTS.md"
 BUDGET_USD = 5.00
+ALSO_AGAINST = {"combined-dev": "answers-luna-dev"}  # besides the first run and the one before: the same answers, old search
 SPLITS = {"test": "Test questions", "dev": "Dev questions, used for tuning", "other": "The tax guide"}
 
 
@@ -34,7 +36,8 @@ def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> 
 
     first, *later = runs
     for i, (log, verdicts) in enumerate(later):
-        for before, before_verdicts in unique(first, runs[i]):
+        asked_for = [r for r in runs if r[0].header["name"] == ALSO_AGAINST.get(log.header["name"])]
+        for before, before_verdicts in unique(first, runs[i]) + asked_for:
             row = [log.header["name"], before.header["name"]]
             for a, b in ((correct(before_verdicts), correct(verdicts)), (recall(before), recall(log))):
                 row += [names(ids) for ids in score.changes(a, b)] if a and b else ["–", "–"]
@@ -75,6 +78,58 @@ def reading_section(logs: list[Log]) -> list[str]:
             "Compared on the dev questions the documents answer, by recall@5 alone, with no answers written. The app uses 1,100 characters, "
             "with the document's title left off.", "",
             *table(["Log", "Passage", "Recall@5", "Passages in those documents", "Commit"], rows)]
+
+
+SEARCHES = {  # what each variant in searching.py is, for a reader
+    "vector only": "nearest by vector, as before",
+    "+ fill": "and an opening passage no longer uses up a match's place",
+    "+ keyword": "and Postgres keyword search",
+    "+ reword": "and the question reworded three ways",
+    "+ rerank": "and the best 30 put in order by a small model",
+    "all four again": "the same once more, to see how much a repeat moves",
+    "all but fill": "without the freed places",
+    "all but keyword": "without keyword search",
+    "all but reword": "without the rewording",
+    "rerank reads 20": "re-ranking the best 20",
+    "rerank reads 40": "re-ranking the best 40",
+}
+
+
+def searching_section(logs: list[Log]) -> list[str]:
+    logs = [log for log in logs if log.header["kind"] == "searching" and log.header["finished"]
+            and not log.header["name"].startswith(TRIAL)]
+    if not logs:
+        return []
+    lines = ["", "## Ways to search", "",
+             "Compared on the dev questions the documents answer, by where the right passages land, with no answers written. "
+             "Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the "
+             "same search can move by a question or two. The app does all four, and gives the answering model seven passages: the "
+             "document's first two and the five best matches. The costs here leave out OpenAI's charge for writing its prompt cache, "
+             "at most a quarter more on what the small model reads; the runs above include it.", "",
+             "The scooter question (\"I rented a scooter in Bali and crashed. Does my travel insurance pay?\") isn't one of the 40. "
+             "Its column is the place of the motorcycling rule for DirectAsia, Etiqa and Singtel."]
+    for log in logs:
+        found = {name: searching.of_variant(log, name) for name in searching.VARIANTS}
+        table_rows = []
+        for name, rows in found.items():
+            if not rows:
+                continue
+            dev = [r for i, r in rows.items() if not i.startswith("scooter-")]
+            against = searching.VARIANTS[name][0]
+            moved = ["–", "–"]
+            if against:
+                before, after = ({i: searching.found(r) for i, r in found[v].items() if not i.startswith("scooter-")}
+                                 for v in (against, name))
+                moved = [names(ids) for ids in score.changes(before, after)]
+            table_rows.append([
+                f"{name}: {SEARCHES[name]}", against or "–", *(of((sum(searching.found(r, k) for r in dev), len(dev))) for k in (5, 6)),
+                *moved, ", ".join(str(rows[f"scooter-{doc}"]["ranks"][0] or "not found") for doc in sorted(searching.SCOOTER_RULE)),
+                f"{score.percentile([r['ms'] for r in dev], 0.5):,}", f"{score.percentile([r['ms'] for r in dev], 0.95):,}",
+                f"{sum(r['cost_usd'] for r in dev) / len(dev) * 1000:.2f}"])
+        lines += ["", f"`{log.header['name']}`, commit `{log.header['commit'][:7]}`:", "",
+                  *table(["Search", "Against", "Recall@5", "Recall@6", "Recall@5: fixed", "Recall@5: broken", "Scooter rule",
+                          "Search p50 ms", "Search p95 ms", "Search US$ per 1,000"], table_rows)]
+    return lines
 
 
 def judge_section() -> list[str]:
@@ -127,7 +182,7 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
-    lines += reading_section(logs) + judge_section()
+    lines += reading_section(logs) + searching_section(logs) + judge_section()
 
     total = sum(log.cost() for log in logs)
     lines += ["", "## Spent on OpenAI", "",
