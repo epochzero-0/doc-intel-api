@@ -184,7 +184,7 @@ def _recorded(step: str, model: str, send):
     call = Call(step=step, model=model, ms=0)
     start = time.perf_counter()
     try:
-        response = _with_retries(step, send)
+        response = send()
         usage = response.usage
         call.tokens_in = usage.prompt_tokens
         call.tokens_out = getattr(usage, "completion_tokens", 0) or 0
@@ -203,13 +203,14 @@ def _recorded(step: str, model: str, send):
 
 def embed(texts: list[str], *, step: str = "embed", model: str = "text-embedding-3-small") -> list[list[float]]:
     """One vector per text, in order."""
-    response = _recorded(step, model, lambda s: client.embeddings.create(input=texts, model=model, timeout=s))
+    response = _recorded(step, model, lambda: _with_retries(
+        step, lambda seconds: client.embeddings.create(input=texts, model=model, timeout=seconds)))
     return [d.embedding for d in response.data]
 
 
 def chat(messages: list[dict], *, step: str, model: str, **options) -> str:
     """options go straight to chat.completions.create (temperature, response_format, ...)."""
-    response = _recorded(
-        step, model, lambda s: client.chat.completions.create(model=model, messages=messages, timeout=s, **options)
-    )
+    response = _recorded(step, model, lambda: _with_retries(
+        step, lambda seconds: client.chat.completions.create(
+            model=model, messages=messages, timeout=seconds, **options)))
     return response.choices[0].message.content
