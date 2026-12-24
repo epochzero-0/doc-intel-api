@@ -4,6 +4,8 @@ Written by `eval/report.py` from the logs in `runs/`. `python eval/report.py --v
 
 - **Correct:** the answer states every point a right answer must, and none it mustn't. For a question the document doesn't answer, correct is saying so.
 - **Grounded:** every claim is supported by the passage it cites. A plain refusal claims nothing, so it counts as grounded.
+- **No-answer questions answered:** out of the questions the document doesn't answer only. 0 there doesn't mean no wrong answers: a wrong answer to a question the document does answer is on its own line under each table.
+- **Both places found:** for questions whose answer is in two places, both are in the first five.
 - **Recall@5:** the passages a right answer needs are in the first five found.
 - **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.
 - Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.
@@ -11,33 +13,64 @@ Written by `eval/report.py` from the logs in `runs/`. `python eval/report.py --v
 
 ## Test questions
 
-| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
-| --- | --- | --- | --- | --- | --- | --- |
-| baseline-test | 15 of 40 | 40 of 40 | 0 of 10 | 25 of 30 | 15 of 30 | – |
+| Run | Correct | Correct, answerable | No-answer questions answered | Wrong refusals | Grounded | Recall@5 | Both places found | Right page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline-test | 15 of 40 | 5 of 30 | 0 of 10 | 25 of 30 | 40 of 40 | 15 of 30 | 0 of 7 | – |
+| final-test | 32 of 40 | 22 of 30 | 0 of 10 | 5 of 30 | 34 of 40 | 25 of 30 | 3 of 7 | 29 of 30 |
+
+**Answerable questions that got a wrong or incomplete answer, not a refusal:** baseline-test 0 of 30; final-test 3 of 30 (q034, q050, q066).
 
 Correct by type of question:
 
 | Run | exclusion | condition | table | two-place | refuse |
 | --- | --- | --- | --- | --- | --- |
 | baseline-test | 0 of 8 | 1 of 8 | 4 of 7 | 0 of 7 | 10 of 10 |
+| final-test | 6 of 8 | 6 of 8 | 5 of 7 | 5 of 7 | 10 of 10 |
+
+Correct by document:
+
+| Run | singtel | directasia | sc | fwd | amex | etiqa | hsbc |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline-test | 2 of 5 | 5 of 10 | 1 of 4 | 3 of 6 | 2 of 9 | 1 of 3 | 1 of 3 |
+| final-test | 4 of 5 | 8 of 10 | 3 of 4 | 6 of 6 | 6 of 9 | 3 of 3 | 2 of 3 |
 
 | Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
 | --- | --- | --- | --- | --- | --- | --- |
 | baseline-test | 1,427 | 2,252 | 2.94 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
+| final-test | 4,764 | 6,175 | 0.92 | `gpt-6-luna`, `text-embedding-3-small` | `b4ead4e` | `eb3d270498d9` |
+
+| Run | Against | Correct: fixed | Correct: broken | Recall@5: fixed | Recall@5: broken |
+| --- | --- | --- | --- | --- | --- |
+| final-test | baseline-test | 18 (q002, q004, q012, q018, q022, q024, q026, q028, q030, q044, q046, q054, q056, q064, q068, q070, q072, q074) | 1 (q050) | 10 (q002, q012, q016, q044, q054, q056, q064, q068, q070, q074) | 0 |
+
+Why each wrong answer was wrong, written by hand after reading it:
+
+| Run | Question | Cause |
+| --- | --- | --- |
+| final-test | q008 | refused. The rule on a family member's death was found; the definition of immediate family, 18 pages later, wasn't |
+| final-test | q016 | refused, though the benefit table it was given marks this benefit NA on the Essential plan |
+| final-test | q034 | answers with the S$1,000 medical limit. The passage saying the policy covers only trips to Thailand, Malaysia and Indonesia wasn't found, so it never says Japan isn't covered. A confident wrong answer |
+| final-test | q042 | refused. The passage with the alcohol exclusion wasn't found |
+| final-test | q048 | refused. It states that 100% of the fare must be on the card, then doesn't conclude that a part payment fails |
+| final-test | q050 | gives two limits: S$15,000 for each person, which is right, and S$1,500 as the one for cancellation, which is wrong |
+| final-test | q062 | refused. It states the pre-existing condition exclusion and says last year's operation may fit it, but doesn't conclude |
+| final-test | q066 | incomplete: says the travel agent must be in Singapore, not that it must be licensed and registered there |
 
 ## Dev questions, used for tuning
 
-| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
-| --- | --- | --- | --- | --- | --- | --- |
-| baseline-dev | 15 of 40 | 36 of 40 | 0 of 10 | 20 of 30 | 12 of 30 | – |
-| sections-dev | 17 of 40 | 33 of 40 | 0 of 10 | 16 of 30 | 17 of 30 | 12 of 30 |
-| answers-luna-dev | 25 of 40 | 33 of 40 | 0 of 10 | 14 of 30 | 17 of 30 | 25 of 30 |
-| answers-terra-dev | 25 of 40 | 35 of 40 | 0 of 10 | 15 of 30 | 17 of 30 | 25 of 30 |
-| answers-4o-dev | 24 of 40 | 23 of 40 | 1 of 10 | 8 of 30 | 17 of 30 | 25 of 30 |
-| search-final-dev | 17 of 40 | 34 of 40 | 0 of 10 | 16 of 30 | 27 of 30 | 14 of 30 |
-| combined-dev | 33 of 40 | 32 of 40 | 2 of 10 | 5 of 30 | 27 of 30 | 29 of 30 |
-| final-dev | 31 of 40 | 29 of 40 | 0 of 10 | 5 of 30 | 23 of 30 | 28 of 30 |
-| final-dev-2 | 34 of 40 | 30 of 40 | 0 of 10 | 5 of 30 | 25 of 30 | 28 of 30 |
+| Run | Correct | Correct, answerable | No-answer questions answered | Wrong refusals | Grounded | Recall@5 | Both places found | Right page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline-dev | 15 of 40 | 5 of 30 | 0 of 10 | 20 of 30 | 36 of 40 | 12 of 30 | 0 of 7 | – |
+| sections-dev | 17 of 40 | 7 of 30 | 0 of 10 | 16 of 30 | 33 of 40 | 17 of 30 | 2 of 7 | 12 of 30 |
+| answers-luna-dev | 25 of 40 | 15 of 30 | 0 of 10 | 14 of 30 | 33 of 40 | 17 of 30 | 2 of 7 | 25 of 30 |
+| answers-terra-dev | 25 of 40 | 15 of 30 | 0 of 10 | 15 of 30 | 35 of 40 | 17 of 30 | 2 of 7 | 25 of 30 |
+| answers-4o-dev | 24 of 40 | 15 of 30 | 1 of 10 | 8 of 30 | 23 of 40 | 17 of 30 | 2 of 7 | 25 of 30 |
+| search-final-dev | 17 of 40 | 7 of 30 | 0 of 10 | 16 of 30 | 34 of 40 | 27 of 30 | 5 of 7 | 14 of 30 |
+| combined-dev | 33 of 40 | 25 of 30 | 2 of 10 | 5 of 30 | 32 of 40 | 27 of 30 | 5 of 7 | 29 of 30 |
+| final-dev | 31 of 40 | 21 of 30 | 0 of 10 | 5 of 30 | 29 of 40 | 23 of 30 | 4 of 7 | 28 of 30 |
+| final-dev-2 | 34 of 40 | 24 of 30 | 0 of 10 | 5 of 30 | 30 of 40 | 25 of 30 | 5 of 7 | 28 of 30 |
+
+**Answerable questions that got a wrong or incomplete answer, not a refusal:** baseline-dev 5 of 30 (q003, q043, q047, q053, q071); sections-dev 7 of 30 (q003, q013, q047, q053, q067, q071, q073); answers-luna-dev 1 of 30 (q023); answers-terra-dev 0 of 30; answers-4o-dev 7 of 30 (q003, q013, q023, q033, q041, q053, q067); search-final-dev 7 of 30 (q003, q027, q065, q067, q069, q071, q073); combined-dev 0 of 30; final-dev 4 of 30 (q017, q023, q033, q069); final-dev-2 1 of 30 (q027).
 
 Correct by type of question:
 
@@ -52,6 +85,20 @@ Correct by type of question:
 | combined-dev | 7 of 8 | 7 of 8 | 7 of 7 | 4 of 7 | 8 of 10 |
 | final-dev | 6 of 8 | 6 of 8 | 6 of 7 | 3 of 7 | 10 of 10 |
 | final-dev-2 | 8 of 8 | 6 of 8 | 6 of 7 | 4 of 7 | 10 of 10 |
+
+Correct by document:
+
+| Run | singtel | etiqa | directasia | hsbc | fwd | amex | sc |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline-dev | 2 of 4 | 3 of 10 | 2 of 7 | 3 of 8 | 3 of 8 | 2 of 2 | 0 of 1 |
+| sections-dev | 2 of 4 | 3 of 10 | 3 of 7 | 3 of 8 | 4 of 8 | 2 of 2 | 0 of 1 |
+| answers-luna-dev | 3 of 4 | 3 of 10 | 6 of 7 | 5 of 8 | 5 of 8 | 2 of 2 | 1 of 1 |
+| answers-terra-dev | 3 of 4 | 4 of 10 | 5 of 7 | 4 of 8 | 6 of 8 | 2 of 2 | 1 of 1 |
+| answers-4o-dev | 2 of 4 | 3 of 10 | 5 of 7 | 4 of 8 | 7 of 8 | 2 of 2 | 1 of 1 |
+| search-final-dev | 2 of 4 | 4 of 10 | 3 of 7 | 3 of 8 | 3 of 8 | 2 of 2 | 0 of 1 |
+| combined-dev | 3 of 4 | 8 of 10 | 6 of 7 | 7 of 8 | 6 of 8 | 2 of 2 | 1 of 1 |
+| final-dev | 4 of 4 | 6 of 10 | 6 of 7 | 7 of 8 | 5 of 8 | 2 of 2 | 1 of 1 |
+| final-dev-2 | 4 of 4 | 8 of 10 | 7 of 7 | 7 of 8 | 5 of 8 | 2 of 2 | 1 of 1 |
 
 | Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -86,10 +133,12 @@ Correct by type of question:
 
 ## The tax guide
 
-| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
-| --- | --- | --- | --- | --- | --- | --- |
-| baseline-tax | 6 of 15 | 13 of 15 | 0 of 4 | 8 of 11 | 5 of 11 | – |
-| final-tax | 12 of 15 | 11 of 15 | 0 of 4 | 2 of 11 | 8 of 11 | 10 of 11 |
+| Run | Correct | Correct, answerable | No-answer questions answered | Wrong refusals | Grounded | Recall@5 | Both places found | Right page |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline-tax | 6 of 15 | 2 of 11 | 0 of 4 | 8 of 11 | 13 of 15 | 5 of 11 | 0 of 3 | – |
+| final-tax | 12 of 15 | 8 of 11 | 0 of 4 | 2 of 11 | 11 of 15 | 8 of 11 | 2 of 3 | 10 of 11 |
+
+**Answerable questions that got a wrong or incomplete answer, not a refusal:** baseline-tax 1 of 11 (t09); final-tax 1 of 11 (t05).
 
 Correct by type of question:
 
@@ -107,7 +156,7 @@ Correct by type of question:
 | --- | --- | --- | --- | --- | --- |
 | final-tax | baseline-tax | 6 (t01, t02, t03, t04, t09, t11) | 0 | 3 (t04, t09, t11) | 0 |
 
-15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app was changed for this document or after seeing these scores. "Wrong answers given" counts only the 4, so a wrong answer to one of the 11 shows under Correct alone.
+15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app was changed for this document or after seeing these scores.
 
 Why each wrong answer was wrong, written by hand after reading it:
 
@@ -213,6 +262,7 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | final-dev | 0 of 10 | 1 of 10 | 6 of 40 |
 | final-dev-2 | 0 of 10 | 2 of 10 | 7 of 40 |
 | final-tax | 0 of 4 | 0 of 4 | 1 of 15 |
+| final-test | 0 of 10 | 1 of 10 | 6 of 40 |
 
 ## Spent on OpenAI
 
@@ -228,6 +278,7 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | `final-dev-2.jsonl` | 0.0315 |
 | `final-dev.jsonl` | 0.0351 |
 | `final-tax.jsonl` | 0.0175 |
+| `final-test.jsonl` | 0.0367 |
 | `judge-answers-4o-dev.4e55ca5b.jsonl` | 0.2286 |
 | `judge-answers-luna-dev.4e55ca5b.jsonl` | 0.2762 |
 | `judge-answers-terra-dev.4e55ca5b.jsonl` | 0.2537 |
@@ -240,6 +291,7 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | `judge-final-dev-2.4e55ca5b.jsonl` | 0.2634 |
 | `judge-final-dev.4e55ca5b.jsonl` | 0.2654 |
 | `judge-final-tax.4e55ca5b.jsonl` | 0.0985 |
+| `judge-final-test.4e55ca5b.jsonl` | 0.2742 |
 | `judge-search-final-dev.4e55ca5b.jsonl` | 0.1653 |
 | `judge-sections-dev.4e55ca5b.jsonl` | 0.1616 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
@@ -273,4 +325,4 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | `wait-dev.jsonl` | 0.0587 |
 | `wait-final-dev.jsonl` | 0.0206 |
 | Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
-| **All runs and the estimates** | **4.4027** of 5.00 |
+| **All runs and the estimates** | **4.7136** of 5.00 |

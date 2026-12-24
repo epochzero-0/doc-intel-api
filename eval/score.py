@@ -64,6 +64,11 @@ def judged(run: str) -> dict[str, dict]:
     return {r["id"]: r for r in log.of("verdict")} if log.header["finished"] else {}
 
 
+def answered_wrong(verdict: dict) -> bool:
+    """For a question the document answers: it got an answer, and the answer is wrong or leaves out a point it must state."""
+    return not verdict["correct"] and not verdict["refused"]
+
+
 def summary(rows: list[dict], verdicts: dict[str, dict], questions: dict[str, dict]) -> dict:
     """Every measure as (count, out of), or None where it can't be measured. `rows` are a run's question rows."""
     answerable = [r for r in rows if not r["refuse"]]
@@ -72,12 +77,16 @@ def summary(rows: list[dict], verdicts: dict[str, dict], questions: dict[str, di
     def count(of, test):
         return (sum(map(test, of)), len(of)) if verdicts else None
 
+    two_place = [r for r in answerable if r["type"] == "two-place"]
     pages = [right_page(r, questions[r["id"]]) for r in answerable]
     return {
         "correct": count(rows, lambda r: verdicts[r["id"]]["correct"]),
         "grounded": count(rows, lambda r: verdicts[r["id"]]["grounded"]),
         "wrong_answers": count(refuse, lambda r: not verdicts[r["id"]]["refused"]),
         "wrong_refusals": count(answerable, lambda r: verdicts[r["id"]]["refused"]),
+        "right_answerable": count(answerable, lambda r: verdicts[r["id"]]["correct"]),
+        "answered_wrong": count(answerable, lambda r: answered_wrong(verdicts[r["id"]])),
+        "both_places": (sum(map(recalled, two_place)), len(two_place)) if two_place else None,
         "recall": (sum(map(recalled, answerable)), len(answerable)),
         "right_page": None if all(p is None for p in pages) else (sum(map(bool, pages)), len(pages)),
         "p50": percentile([r["ms"] for r in rows], 0.5),
@@ -145,8 +154,8 @@ def main(argv=None) -> int:
     loaded = [(name, Log.read(runlog.RUNS / f"{name}.jsonl").of("question"), judged(name)) for name in runs]
     for name, rows, verdicts in loaded:
         s = summary(rows, verdicts, load_questions())
-        print(f"{name}: correct {of(s['correct'])}, grounded {of(s['grounded'])}, recall@5 {of(s['recall'])}, wrong answers "
-              f"given {of(s['wrong_answers'])}, wrong refusals {of(s['wrong_refusals'])}, right page {of(s['right_page'])}, "
+        print(f"{name}: correct {of(s['correct'])}, grounded {of(s['grounded'])}, recall@5 {of(s['recall'])}, no-answer questions "
+              f"answered {of(s['wrong_answers'])}, wrong refusals {of(s['wrong_refusals'])}, right page {of(s['right_page'])}, "
               f"p50 {s['p50']:,} ms, p95 {s['p95']:,} ms, US${s['usd_per_1000']:.2f} per 1,000")
         print("  correct by type: " + ", ".join(f"{kind} {of(pair)}" for kind, pair in s["types"].items()))
     if len(loaded) == 2:

@@ -185,10 +185,18 @@ def results(tmp_path, monkeypatch):
 
 def test_report_counts_fixed_broken_and_money(results):
     text = report.render()
-    assert "| baseline-dev | 1 of 3 | 3 of 3 | 1 of 1 | 1 of 2 | 1 of 2 | – |" in text
-    assert "| next-dev | 2 of 3 | 3 of 3 | 0 of 1 | 0 of 2 | 2 of 2 | 1 of 2 |" in text
+    assert "| baseline-dev | 1 of 3 | 1 of 2 | 1 of 1 | 1 of 2 | 3 of 3 | 1 of 2 | – | – |" in text
+    assert "| next-dev | 2 of 3 | 1 of 2 | 0 of 1 | 0 of 2 | 3 of 3 | 2 of 2 | – | 1 of 2 |" in text
     assert "| next-dev | baseline-dev | 2 (q002, q003) | 1 (q001) | 1 (q002) | 0 |" in text
+    assert "not a refusal:** baseline-dev 0 of 2; next-dev 1 of 2 (q001)." in text
     assert "| **All runs** | **0.0840** of 5.00 |" in text
+
+
+def test_correct_is_counted_for_each_document():
+    rows = [{"id": "a", "doc": "x"}, {"id": "b", "doc": "x"}, {"id": "c", "doc": "y"}]
+    verdicts = {"a": {"correct": True}, "b": {"correct": False}, "c": {"correct": True}}
+    assert report.correct_by_document(rows, verdicts) == {"x": (1, 2), "y": (1, 1)}
+    assert "| r | 1 of 2 | 1 of 1 |" in report.by_document([("r", report.correct_by_document(rows, verdicts))])
 
 
 def test_verify_fails_on_a_changed_number(results):
@@ -305,7 +313,7 @@ def test_every_wrong_tax_answer_needs_a_cause(results):
     verdicts = {"t01": {"correct": False}, "t02": {"correct": True}}
     causes = results / "runs" / "causes.csv"
     causes.write_text("run,id,cause\nx-tax,t01,the table was cut\n", encoding="utf-8")
-    assert "| x-tax | t01 | the table was cut |" in report.tax_section([(log, verdicts)])
+    assert "| x-tax | t01 | the table was cut |" in report.causes_section([(log, verdicts)])
     causes.write_text("run,id,cause\nx-tax,t02,no\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        report.tax_section([(log, verdicts)])
+        report.causes_section([(log, verdicts)])
