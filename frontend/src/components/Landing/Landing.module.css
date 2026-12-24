@@ -458,6 +458,67 @@
   max-width: 36ch;
   font-size: 18px;
 }
+.assistant {
+  padding: 120px 0;
+  border-top: 1px solid var(--line);
+}
+.assistant h2 + p {
+  margin: 20px 0 24px;
+  max-width: 38ch;
+  font-size: 18px;
+}
+.address {
+  display: flex;
+  align-items: stretch;
+  max-width: 460px;
+  margin-bottom: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.address code {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.address button {
+  min-width: 78px;
+  padding: 0 14px;
+  border-left: 1px solid var(--edge);
+  font-size: 14px;
+  font-weight: 500;
+}
+.address button:hover {
+  background: var(--hl);
+}
+.chat {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.chat blockquote {
+  padding: 14px 18px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 17px;
+}
+.chat small,
+.chat figcaption {
+  font-size: 14px;
+  color: var(--muted);
+}
+.chat p {
+  font: 400 23px/1.5 var(--serif);
+}
+.chat mark {
+  background: var(--hl);
+  color: inherit;
+}
 .asks {
   border-bottom: 1px solid var(--line);
 }

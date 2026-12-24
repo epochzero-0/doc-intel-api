@@ -5,6 +5,7 @@ import Results from '../components/Landing/Results'
 import Story from '../components/Landing/Story'
 import css from '../components/Landing/Landing.module.css'
 import { useAuth } from '../hooks/useAuth'
+import Assistant from '../components/Landing/Assistant'
 import { demoExamples, type DemoAsk } from './demoExamples'
 
 const REPO = 'https://github.com/epochzero-0/doc-intel-api'
@@ -49,6 +50,7 @@ export default function Landing() {
       <main>
         <Story buttons={buttons} />
         <Results />
+        <Assistant />
         <section className={css.end} aria-labelledby="try">
           <div className={`${css.wrap} ${css.endGrid}`}>
             <div>
