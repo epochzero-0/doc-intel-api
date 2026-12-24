@@ -19,7 +19,7 @@ from starlette.routing import Route
 from app import openai_client
 from app.database import SessionLocal
 from app.demo import DEMO_ROWS, DemoDocument, demo_documents, list_demo_documents
-from app.limits import LimitReached, take_search
+from app.limits import QUESTION_CHARS, LimitReached, take_search
 from app.models import Chunk
 from app.openai_client import Unavailable, time_limit
 from app.processing.embedder import get_embedding
@@ -74,7 +74,7 @@ def list_documents() -> list[DemoDocument]:
 def search_document(
     document: Annotated[str, Field(description="An id from list_documents")],
     question: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=QUESTION_CHARS),
         Field(description="One short question about one rule, in the general terms the document would use for it, "
                           "without names, places or the story behind it")],
 ) -> SearchResult:
@@ -130,7 +130,6 @@ async def running():
     mcp.streamable_http_app(  # called for the manager it makes; its routes are replaced by the ones below
         stateless_http=True,  # an older client's next request can reach the other worker
         json_response=True,
-        max_request_body_size=64 * 1024,
         transport_security=SECURITY,
     )
     async with mcp.session_manager.run():

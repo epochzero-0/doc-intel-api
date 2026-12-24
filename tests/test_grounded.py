@@ -8,6 +8,7 @@ import pytest
 
 from app import chat, demo, openai_client
 from app.openai_client import cost_usd
+from app.processing.search import ANSWER_MODEL
 from tests.test_demo import DEMO_EMAIL, QUERY, add_document, ask, demo_headers, no_grounded_check, rows, singtel  # noqa: F401
 from tests.test_outage import LIMIT_S, hang, policy, refuse, reply, server  # noqa: F401
 
@@ -17,7 +18,7 @@ sys.path.insert(0, str(ROOT / "eval"))
 import judge
 import runlog
 
-ANSWER_COST = cost_usd("text-embedding-3-small", 5, 0, 0) + cost_usd("gpt-4o", 100, 0, 10)
+ANSWER_COST = cost_usd("text-embedding-3-small", 5, 0, 0) + cost_usd(ANSWER_MODEL, 100, 0, 10)
 SHARE = demo.CHECK_SHARE
 CHECK_COST = cost_usd("gpt-6.2-sol", 900, 0, 200, tokens_written=400)
 

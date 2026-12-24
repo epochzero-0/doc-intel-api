@@ -195,7 +195,7 @@ def test_the_demo_accounts_other_documents_stay_out_too(client, demo_headers, si
 
 # --- arguments
 
-@pytest.mark.parametrize("question", ["", "   ", "x" * 501, None, 5])
+@pytest.mark.parametrize("question", ["", "   ", "x" * (limits.QUESTION_CHARS + 1), None, 5])
 def test_a_question_that_does_not_fit_is_refused_and_not_counted(search, singtel, question):  # noqa: F811
     assert "question" in error(search(question=question))
     assert rows() == []
@@ -212,7 +212,7 @@ def test_a_null_character_is_searched_as_a_space(search, singtel, monkeypatch): 
 
 def test_a_search_after_the_last_one_is_refused_in_words_and_the_list_still_works(tool, search, singtel):  # noqa: F811
     for _ in range(limits.SEARCHES_PER_DAY - 1):
-        add(route="mcp", visitor=None)
+        add(route="mcp", visitor="mcp")
     assert not search().is_error
     words = f"The demo's {limits.SEARCHES_PER_DAY} searches for today are used. The count resets at midnight UTC."
     assert words in error(search())
@@ -241,7 +241,7 @@ def test_a_search_is_logged_with_its_cost_and_without_its_question(search, singt
     with SessionLocal() as db:
         chunk_ids = [id for id, in db.query(Chunk.id).filter(Chunk.document_id == singtel)]
     assert (row.route, row.status, row.document_id, row.chunk_ids) == ("mcp", 200, singtel, chunk_ids)
-    assert (row.question, row.visitor, row.refused) == (None, None, None)
+    assert (row.question, row.visitor, row.refused) == (None, "mcp", None)
     assert (row.tokens_in, row.tokens_out, row.cost_usd) == (10, 0, pytest.approx(10 * 0.02 / 1e6))
     assert [path for path, _ in openai.requests] == ["/v1/embeddings"]  # no answer is paid for
 
@@ -272,7 +272,7 @@ def test_a_bug_reaches_the_log_and_not_the_client(search, singtel, monkeypatch, 
 
 def test_searches_are_left_out_of_stats(client, search, singtel):  # noqa: F811
     assert not search().is_error
-    add(route="mcp", visitor=None, status=503)
+    add(route="mcp", visitor="mcp", status=503)
     stats = client.get("/stats").json()
     assert stats["totals"]["questions"] == 0 and stats["last_hour"] == {"questions": 0, "errors": 0}
 

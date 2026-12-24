@@ -13,14 +13,13 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request as HttpRequest
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError, field_validator
 from sqlalchemy import Date, and_, case, cast, func, or_
 from sqlalchemy.orm import Session
 
 from app.chat import answer_question
 from app.database import SessionLocal, get_db
-from app.limits import USD_HELD, LimitReached, take_question, visitor_id
+from app.limits import QUESTION_CHARS, USD_HELD, take_question, visitor_id
 from app.models import Document, Request, User
 from app.openai_client import Unavailable, chat, question_clock, record_calls, time_limit
 from app.request_log import log_request
@@ -51,7 +50,7 @@ class Body(BaseModel):
 
 class DemoQuestion(Body):
     document: str
-    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=QUESTION_CHARS)]
 
     @field_validator("query")
     @classmethod
@@ -101,10 +100,7 @@ def ask_demo(body: DemoQuestion, request: HttpRequest, background: BackgroundTas
     document_id = documents.get(body.document)
     if document_id is None:
         raise HTTPException(status_code=404, detail="There's no such policy in the demo.")
-    try:
-        taken = take_question(db, visitor=visitor_id(request), document_id=document_id, question=body.query)
-    except LimitReached as limit:
-        return JSONResponse({"code": limit.code, "detail": limit.detail}, status_code=429)
+    taken = take_question(db, visitor=visitor_id(request), document_id=document_id, question=body.query)
 
     with log_request(db, route="demo", row_id=taken.row_id) as entry:
         entry.result = answer_question(db, body.query, user_id=user_id, doc_id=document_id)
@@ -218,8 +214,8 @@ def give_feedback(body: Feedback, db: Session = Depends(get_db)):
 
 
 # What /stats counts: a question that got an answer, a refusal or a server error. Not one a limit stopped,
-# nor one still being answered, nor a passages-only search, which has no answer.
-COUNTED = and_(Request.route.notin_(["search", "mcp"]),or_(Request.status == 200, Request.status >= 500))
+# nor one still being answered, nor a passages-only search, which has no answer, nor an upload.
+COUNTED = and_(Request.route.notin_(["search", "mcp", "upload"]), or_(Request.status == 200, Request.status >= 500))
 
 
 def _count(condition):

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { demoApi, demoErrorInfo } from '../api/demo'
-import { errorMessage } from '../api/errors'
+import { errorMessage, worthRetrying } from '../api/errors'
 import type { DemoPolicy, DemoTurn } from '../types'
 
 const POLICIES = ['demo', 'policies']
@@ -37,8 +37,7 @@ export function useDemo() {
       update({
         status: 'error',
         error: errorMessage(error, 'Something went wrong on the server. Try again in a minute.'),
-        // Asking again can't help past a limit, or with a policy or question the server turned down.
-        canRetry: status === undefined || status >= 500,
+        canRetry: worthRetrying(error),
       })
     } finally {
       busy.current = false

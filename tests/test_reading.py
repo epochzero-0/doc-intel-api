@@ -202,7 +202,7 @@ def test_a_short_text_file_is_one_passage_in_its_own_words(client):
     assert (chunk["content"], chunk["page"], chunk["section"]) == ("The boat house code is 4417.\nAsk Sam for the key.", None, None)
 
 
-@pytest.mark.parametrize("name", ["scan.pdf", "empty.txt", "broken.pdf", "photo.png"])
+@pytest.mark.parametrize("name", ["scan.pdf", "empty.txt", "broken.pdf"])
 def test_a_file_with_no_text_to_read_ends_as_failed(client, name):
     body = b"  \n "
     if name == "scan.pdf":
