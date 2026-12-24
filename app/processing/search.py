@@ -40,18 +40,20 @@ def opening_chunks(db: Session, user_id: int, doc_id: int, n: int = OPENING_CHUN
 LIST_DEPTH = 50
 RANK_K = 10
 RERANK_DEPTH = 30  # how many of the merged list the small model reads
+KEPT_CHUNKS = 5  # matches given to the model with the steps on, besides the opening chunks
 
 
 @dataclass(frozen=True)
 class Steps:
-    """What select_context does beyond taking the nearest passages by vector. All off is the first version's search."""
-    fill: bool = False  # an opening passage doesn't use up one of the MATCHED_CHUNKS places
+    """What select_context does beyond taking the nearest passages by vector. All off is the first version's search.
+    eval/searching.py scores them one at a time."""
+    fill: bool = False  # an opening passage doesn't use up a match's place
     keyword: bool = False  # Postgres full-text search as well
     reword: bool = False  # search again with the question in a formal document's words
     rerank: bool = False  # a small model puts the best RERANK_DEPTH in order
 
 
-STEPS = Steps()
+STEPS = Steps(fill=True, keyword=True, reword=True, rerank=True)
 
 
 def merge_ranks(rankings: list[list[int]]) -> list[int]:
@@ -94,7 +96,7 @@ def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = 
     opener_ids = {c.id for c in openers}
     if question and steps != Steps():
         matched = ranked_chunks(db, query_vector, user_id, doc_id, question, steps,
-                                skip=opener_ids if steps.fill else frozenset())[:MATCHED_CHUNKS]
+                                skip=opener_ids if steps.fill else frozenset())[:KEPT_CHUNKS]
     else:
         matched = find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=MATCHED_CHUNKS)
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]

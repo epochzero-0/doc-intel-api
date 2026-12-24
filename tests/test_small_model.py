@@ -12,6 +12,7 @@ from app.openai_client import Unavailable, record_calls, time_limit
 from app.processing import small_model
 from app.processing.search import Steps, select_context
 from app.processing.small_model import MAX_WORDINGS, attempt, rerank, reword
+from tests.conftest import register_and_login, upload
 from tests.test_search import FILLER, QUESTION, add_document, add_user, db, first_version, picked, vector  # noqa: F401
 
 ALL = Steps(fill=True, keyword=True, reword=True, rerank=True)
@@ -93,9 +94,9 @@ def test_a_failing_step_never_fails_the_question(db, fake, error):  # noqa: F811
     doc = add_document(db, user, FILLER)
     fake.searches = fake.passages = fake.embedding = error
     assert picked(select_context(db, QUESTION, user, doc, "zzz", ALL)) == [
-        (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match")]
+        (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match"), (5, "match"), (6, "match")]
     fake.searches = ["zzz too"]  # now only its embedding and the ranking fail
-    assert len(select_context(db, QUESTION, user, doc, "zzz", ALL)) == 5
+    assert len(select_context(db, QUESTION, user, doc, "zzz", ALL)) == 7
 
 
 @pytest.mark.parametrize("error", [OUT_OF_CREDITS, BAD_KEY])
@@ -151,3 +152,14 @@ def test_every_step_off_calls_no_model(db, fake):  # noqa: F811
 def test_the_prompts_name_no_subject():
     text = (small_model.REWORD + small_model.RERANK).lower()
     assert not [w for w in ("insur", "polic", "claim", "motorcycl", "luggage", "tax", "travel", "scooter") if w in text]
+
+
+def test_the_app_runs_every_step_on_a_question(client, fake, monkeypatch):
+    monkeypatch.setattr("app.processing.search.STEPS", ALL)
+    headers = register_and_login(client, "a@example.com")
+    doc_id = upload(client, headers)
+    r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
+    assert r.status_code == 200 and [c["reason"] for c in r.json()["metadata"]["chunks"]] == ["opening"]
+    fake.searches = OUT_OF_CREDITS
+    r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
+    assert r.status_code == 503

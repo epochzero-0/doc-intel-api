@@ -17,6 +17,7 @@ from sqlalchemy import text
 
 from app import chat, demo, main
 from app.database import Base, engine
+from app.processing import search
 from app.storage import LocalStorage
 
 FAKE_VECTOR = [0.1] * 1536
@@ -38,6 +39,7 @@ def no_openai(monkeypatch):
     monkeypatch.setattr(chat, "get_embedding", lambda text: FAKE_VECTOR)
     monkeypatch.setattr(chat, "generate_answer", lambda query, chunks: "\n".join(c.content for c in chunks))
     monkeypatch.setattr(demo, "CHECK_SHARE", 0.0)  # the grounded check
+    monkeypatch.setattr(search, "STEPS", search.Steps())  # two of them call OpenAI; test_small_model.py turns them on
 
 
 @pytest.fixture(autouse=True)

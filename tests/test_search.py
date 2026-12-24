@@ -76,7 +76,7 @@ def test_fill_gives_an_openers_place_to_the_next_match(db):
     doc = add_document(db, user, FILLER)
     assert picked(select_context(db, QUESTION, user, doc, "clause")) == [(0, "opening"), (1, "opening"), (2, "match")]
     assert picked(select_context(db, QUESTION, user, doc, "clause", Steps(fill=True))) == [
-        (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match")]
+        (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match"), (5, "match"), (6, "match")]
 
 
 def test_keyword_search_finds_what_the_vector_ranks_last(db):
@@ -102,7 +102,7 @@ def test_a_question_of_no_use_to_keyword_search_still_gets_the_vector_results(db
     user = add_user(db)
     doc = add_document(db, user, FILLER)
     assert keyword_ids(db, question, user, doc) == []
-    assert picked(select_context(db, QUESTION, user, doc, question, KEYWORD)) == picked(first_version(db, user, doc))
+    assert picked(select_context(db, QUESTION, user, doc, question, KEYWORD))[:3] == picked(first_version(db, user, doc))
 
 
 def test_keyword_search_stays_with_the_users_finished_documents(db):
@@ -135,4 +135,4 @@ def test_the_steps_in_use_are_the_ones_in_the_constant(db, monkeypatch):
     user = add_user(db)
     doc = add_document(db, user, FILLER)
     monkeypatch.setattr(search, "STEPS", Steps(fill=True))
-    assert len(select_context(db, QUESTION, user, doc, "clause")) == 5
+    assert len(select_context(db, QUESTION, user, doc, "clause")) == 7

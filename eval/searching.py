@@ -81,7 +81,7 @@ def main(argv=None) -> int:
         done = {r["id"] for r in log.of("search") if r["variant"] == name}
         steps = search.Steps(**{step: True for step in on.split()})
         # Without fill, asking for more matches would change which are left after the openers are taken out.
-        changed = {"MATCHED_CHUNKS": DEEP if steps.fill else search.MATCHED_CHUNKS, **constants}
+        changed = {"KEPT_CHUNKS": DEEP if steps.fill else search.MATCHED_CHUNKS, **constants}
         before = {(m, k): getattr(m, k) for k in changed for m in (search, small_model) if hasattr(m, k)}
         for m, k in before:
             setattr(m, k, changed[k])

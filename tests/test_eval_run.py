@@ -83,7 +83,8 @@ def test_a_run_logs_what_was_found_and_no_passage_text(folder, openai, app_dir):
     done = ask(folder, openai, "--app-dir", str(app_dir))
     assert done.returncode == 0, done.stderr
     header, load, first, second = lines(folder)
-    assert header["models"] == ["gpt-4o", "text-embedding-3-small"] and header["finished"]
+    small = ["gpt-6-luna"] if app_dir == ROOT else []
+    assert header["models"] == ["gpt-4o", *small, "text-embedding-3-small"] and header["finished"]
     assert header["code_hash"] == code_hash(app_dir) and header["split"] == "dev" and len(header["commit"]) == 40
     assert (load["kind"], load["doc"], load["passages"], load["tokens_in"]) == ("load", "singtel", 1, 10)
     assert first["gold"] == [{"found": True, "rank": 1}] and second["gold"] == [{"found": False, "rank": None}]
