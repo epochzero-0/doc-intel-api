@@ -5,7 +5,7 @@ from app.database import SessionLocal
 from app.models import Chunk, Document, User
 from app.processing import search
 from app.processing.fulltext import keyword_ids
-from app.processing.search import Steps, find_relevant_chunks, merge_ranks, opening_chunks, select_context
+from app.processing.search import Steps, find_relevant_chunks, merge_ranks, nearest_ids, opening_chunks, select_context
 
 QUESTION = [1.0] + [0.0] * 1535
 KEYWORD = Steps(keyword=True)
@@ -136,3 +136,15 @@ def test_the_steps_in_use_are_the_ones_in_the_constant(db, monkeypatch):
     doc = add_document(db, user, FILLER)
     monkeypatch.setattr(search, "STEPS", Steps(fill=True))
     assert len(select_context(db, QUESTION, user, doc, "clause")) == 7
+
+
+def test_nearest_ids_are_the_ones_find_relevant_chunks_gives(db):
+    mine, other = add_user(db), add_user(db, "b@example.com")
+    doc = add_document(db, mine, FILLER, [3, 8, 1, 2, 5, 4, 7, 6])
+    add_document(db, mine, ["another"], [2.5])
+    add_document(db, mine, ["not read yet"], [0.1], status="processing")
+    theirs = add_document(db, other, ["theirs"], [0.1])
+    for doc_id in (doc, None, theirs):
+        ids = nearest_ids(db, QUESTION, mine, doc_id, 6)
+        assert ids == [c.id for c in find_relevant_chunks(db, QUESTION, mine, doc_id, 6)]
+        assert len(ids) == (0 if doc_id == theirs else 6)

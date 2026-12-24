@@ -1,16 +1,20 @@
 """Rewording and re-ranking, with a stand-in for the OpenAI client."""
 import json
+import threading
 import time
 from types import SimpleNamespace
 
 import httpx
 import openai
 import pytest
+from sqlalchemy import event
 
-from app import openai_client
+from app import chat, openai_client
+from app.database import engine
 from app.openai_client import Unavailable, record_calls, time_limit
 from app.processing import small_model
-from app.processing.search import Steps, select_context
+from app.processing.embedder import get_embedding
+from app.processing.search import Steps, select_context, start_rewording
 from app.processing.small_model import MAX_WORDINGS, attempt, rerank, reword
 from tests.conftest import register_and_login, upload
 from tests.test_search import FILLER, QUESTION, add_document, add_user, db, first_version, picked, vector  # noqa: F401
@@ -163,3 +167,83 @@ def test_the_app_runs_every_step_on_a_question(client, fake, monkeypatch):
     fake.searches = OUT_OF_CREDITS
     r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
     assert r.status_code == 503
+
+
+def slow(work, seconds):
+    def later(**kw):
+        time.sleep(seconds)
+        return work(**kw)
+    return later
+
+
+@pytest.fixture
+def slow_openai(fake, monkeypatch):
+    """Each call takes 0.4 s."""
+    openai_now = openai_client.client
+    openai_now.chat.completions.create = slow(openai_now.chat.completions.create, 0.4)
+    openai_now.embeddings.create = slow(openai_now.embeddings.create, 0.4)
+    monkeypatch.setattr(chat, "get_embedding", get_embedding)
+    monkeypatch.setattr("app.processing.search.STEPS", ALL)
+    return fake
+
+
+def test_the_question_is_embedded_while_it_is_reworded(db, slow_openai):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    start = time.monotonic()
+    with record_calls() as calls:
+        chat.answer_question(db, "zzz", user, doc)
+    assert time.monotonic() - start < 1.55  # four calls of 0.4 s, two of them at once
+    assert sorted(c.step for c in calls) == ["embed", "embed_reworded", "rerank", "reword"]
+
+
+def test_the_questions_clock_runs_in_the_thread(slow_openai):
+    start = time.monotonic()
+    with time_limit(0.1):
+        wordings = start_rewording("q")
+    assert wordings() == [] and time.monotonic() - start < 0.35
+
+
+def test_no_credits_in_the_thread_reaches_the_caller(slow_openai):
+    slow_openai.searches = OUT_OF_CREDITS
+    with record_calls() as calls, pytest.raises(Unavailable) as error:
+        start_rewording("q")()
+    assert error.value.cause == "insufficient_quota" and [c.error for c in calls] == ["insufficient_quota"]
+
+
+def test_only_the_callers_thread_uses_the_database(db, slow_openai):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    threads = set()
+
+    def seen(*args):
+        threads.add(threading.get_ident())
+
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        chat.answer_question(db, "zzz", user, doc)
+    finally:
+        event.remove(engine, "before_cursor_execute", seen)
+    assert threads == {threading.get_ident()}
+
+
+def test_a_question_takes_one_database_connection(client, slow_openai):
+    headers = register_and_login(client, "a@example.com")
+    doc_id = upload(client, headers)
+    held, most = set(), []
+
+    def out(connection, record, proxy):
+        held.add(id(record))
+        most.append(len(held))
+
+    def back(connection, record):
+        held.discard(id(record))
+
+    event.listen(engine, "checkout", out)
+    event.listen(engine, "checkin", back)
+    try:
+        r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
+    finally:
+        event.remove(engine, "checkout", out)
+        event.remove(engine, "checkin", back)
+    assert r.status_code == 200 and max(most) == 1
