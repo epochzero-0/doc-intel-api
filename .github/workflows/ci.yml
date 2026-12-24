@@ -46,7 +46,6 @@ jobs:
       # Fails if the code that reads, searches and answers changed since it was scored, or scored below eval/floor.json.
       # Reads the committed logs only: no key, no documents.
       - name: Answers re-scored
-        if: false # delete this line to switch it on, once eval/floor.json is committed
         run: python eval/gate.py
 
   deploy:
