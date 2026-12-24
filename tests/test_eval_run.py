@@ -89,7 +89,9 @@ def test_a_run_logs_what_was_found_and_no_passage_text(folder, openai, app_dir):
     assert (load["kind"], load["doc"], load["passages"], load["tokens_in"]) == ("load", "singtel", 1, 10)
     assert first["gold"] == [{"found": True, "rank": 1}] and second["gold"] == [{"found": False, "rank": None}]
     assert first["passages"][0]["index"] == 0 and first["answer"] == openai.answer
-    assert first["tokens_in"] == 1010 and first["cost_usd"] == pytest.approx(0.0035 + 10 * 0.02 / 1e6)
+    # This version also rewords the question. The one passage is an opening one, so there is nothing to re-rank.
+    assert first["tokens_in"] == 1010 + 1000 * len(small)
+    assert first["cost_usd"] == pytest.approx(0.0035 + 10 * 0.02 / 1e6 + 0.00015 * len(small))
     assert "Manual work" not in (folder / "runs" / "trial-a.jsonl").read_text(encoding="utf-8")
     prompt = openai.requests[-1][1]["messages"][0]["content"]
     assert "(File: singtel.pdf)" in prompt

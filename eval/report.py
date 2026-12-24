@@ -101,7 +101,9 @@ def searching_section(logs: list[Log]) -> list[str]:
     lines = ["", "## Ways to search", "",
              "Compared on the dev questions the documents answer, by where the right passages land, with no answers written. "
              "Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the "
-             "same search can move by a question or two.", "",
+             "same search can move by a question or two. The app does all four, and gives the answering model seven passages: the "
+             "document's first two and the five best matches. The costs here leave out OpenAI's charge for writing its prompt cache, "
+             "at most a quarter more on what the small model reads; the runs above include it.", "",
              "The scooter question (\"I rented a scooter in Bali and crashed. Does my travel insurance pay?\") isn't one of the 40. "
              "Its column is the place of the motorcycling rule for DirectAsia, Etiqa and Singtel."]
     for log in logs:
