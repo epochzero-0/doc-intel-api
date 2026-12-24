@@ -183,9 +183,10 @@ Answers where they differ: 2 (q053, q071).
 | `trial-prompt6.jsonl` | 0.0133 |
 | `trial-prompt7-all.jsonl` | 0.0381 |
 | `trial-prompt7.jsonl` | 0.0143 |
+| `trial-scooter-5.jsonl` | 0.0064 |
 | `trial-search-1.jsonl` | 0.0696 |
 | `trial-search-2.jsonl` | 0.0375 |
 | `wait-dev.jsonl` | 0.0587 |
 | `wait-final-dev.jsonl` | 0.0206 |
 | Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
-| **All runs and the estimates** | **3.5271** of 5.00 |
+| **All runs and the estimates** | **3.5335** of 5.00 |
