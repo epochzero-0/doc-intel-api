@@ -14,8 +14,9 @@ log = logging.getLogger("docintel")
 
 MODEL = "gpt-6-luna"
 EFFORT = "none"  # the lowest it takes; the default is medium
-# The most each may take of the question's 40 s. On dev, 19 in 20 took under 3.1 and 2.0 s.
-REWORD_S, RERANK_S = 3.5, 3
+# The most each may take of the question's 40 s. Of 700 calls each on dev, 99 in 100 took under 3.2 and 2.3 s. Rewording
+# gets longer: without it, a question in everyday words can miss its rule altogether.
+REWORD_S, RERANK_S = 5, 3
 MAX_WORDINGS = 3
 MAX_WORDING_CHARS = 300
 PICKS = 8  # how many passages the model puts in order
