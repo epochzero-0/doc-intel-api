@@ -2,14 +2,15 @@
 from sqlalchemy.orm import Session
 
 from app.processing.embedder import get_embedding
-from app.processing.search import generate_answer, select_context
+from app.processing.search import REFUSAL, generate_answer, select_context
 
 NOTHING_FOUND = "I couldn't find any relevant information in your documents."
 
 
 def is_refusal(answer: str) -> bool:
-    """True when the answer says the document doesn't hold it, in the words the prompt asks for."""
-    return "i don't have enough information in your documents" in " ".join(answer.replace("\u2019", "'").split()).lower()
+    """True when the document doesn't settle the question. generate_answer opens those answers with REFUSAL, and only those."""
+    opening = REFUSAL.removesuffix(" to settle this.").lower()
+    return " ".join(answer.replace("\u2019", "'").split()).lower().startswith(opening)
 
 
 def answer_question(db: Session, query: str, user_id: int, doc_id: int | None = None) -> dict:
