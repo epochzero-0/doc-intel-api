@@ -61,6 +61,22 @@ def recall(log: Log) -> dict:
     return {r["id"]: score.recalled(r) for r in log.of("question") if not r["refuse"]}
 
 
+def reading_section(logs: list[Log]) -> list[str]:
+    logs = [log for log in logs if log.header["kind"] == "reading" and log.header["finished"]]
+    if not logs:
+        return []
+    rows = []
+    for log in logs:
+        for variant in dict.fromkeys(r["variant"] for r in log.of("ranks")):
+            mine = [r for r in log.of("ranks") if r["variant"] == variant]
+            rows.append([f"`{log.header['name']}`", variant, of((sum(r["found"] for r in mine), len(mine))),
+                         f"{sum({r['doc']: r['passages'] for r in mine}.values()):,}", f"`{log.header['commit'][:7]}`"])
+    return ["", "## Ways to split the documents", "",
+            "Compared on the dev questions by recall@5 alone, with no answers written. The app uses 1,100 characters, "
+            "with the document's title left off.", "",
+            *table(["Log", "Passage", "Recall@5", "Passages, all policies", "Commit"], rows)]
+
+
 def judge_section() -> list[str]:
     match = score.hand_agreement()
     if not match:
@@ -111,7 +127,7 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
-    lines += judge_section()
+    lines += reading_section(logs) + judge_section()
 
     total = sum(log.cost() for log in logs)
     lines += ["", "## Spent on OpenAI", "",
