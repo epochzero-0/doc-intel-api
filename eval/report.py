@@ -70,7 +70,7 @@ def judge_section() -> list[str]:
             "These answers were chosen to test the judge, so they are not a random sample: every answer that wasn't the fixed "
             "refusal first, then fixed refusals to fill up. Agreement on them says nothing about how often the current "
             "version is right.", "",
-            f"The author marked {match['n']} answers by hand before the judge ran. Both of its marks match on "
+            f"The author marked {match['n']} answers by hand before the judge ran. Both of the judge's marks match on "
             f"**{match['both']} of {match['n']}**. It needs {score.AGREE_NEEDED}, so it {verdict}.", "",
             *table(["Mark", "Same"], [["Correct", of((match["correct"], match["n"]))],
                                       ["Grounded", of((match["grounded"], match["n"]))]]),
