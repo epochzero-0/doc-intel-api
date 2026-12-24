@@ -5,7 +5,7 @@ from app.database import SessionLocal
 from app.models import Chunk, Document, User
 from app.processing import search
 from app.processing.fulltext import keyword_ids
-from app.processing.search import Steps, find_relevant_chunks, merge_ranks, opening_chunks, select_context
+from app.processing.search import Steps, find_relevant_chunks, merge_ranks, nearest_ids, opening_chunks, select_context
 
 QUESTION = [1.0] + [0.0] * 1535
 KEYWORD = Steps(keyword=True)
@@ -90,7 +90,7 @@ def test_keyword_search_finds_what_the_vector_ranks_last(db):
 def test_a_rare_word_outranks_a_common_one_and_any_word_is_enough(db):
     user = add_user(db)
     add_document(db, user, ["trip trip trip"] + ["the trip ends"] * 5 + ["umbrella stand", "nothing shared"])
-    ids = keyword_ids(db, "umbrella on a trip", user)
+    (ids,) = keyword_ids(db, ["umbrella on a trip"], user)
     contents = [db.get(Chunk, i).content for i in ids]
     assert contents[0] == "umbrella stand"
     assert len(ids) == 7
@@ -101,7 +101,7 @@ def test_a_rare_word_outranks_a_common_one_and_any_word_is_enough(db):
 def test_a_question_of_no_use_to_keyword_search_still_gets_the_vector_results(db, question):
     user = add_user(db)
     doc = add_document(db, user, FILLER)
-    assert keyword_ids(db, question, user, doc) == []
+    assert keyword_ids(db, [question], user, doc) == [[]]
     assert picked(select_context(db, QUESTION, user, doc, question, KEYWORD))[:3] == picked(first_version(db, user, doc))
 
 
@@ -113,7 +113,7 @@ def test_keyword_search_stays_with_the_users_finished_documents(db):
     theirs = add_document(db, other, ["umbrella four"])
 
     def found(doc_id=None):
-        return {db.get(Chunk, i).content for i in keyword_ids(db, "umbrella", mine, doc_id)}
+        return {db.get(Chunk, i).content for i in keyword_ids(db, ["umbrella"], mine, doc_id)[0]}
 
     assert found() == {"umbrella one", "umbrella two"}
     assert found(second) == {"umbrella two"}
@@ -122,6 +122,15 @@ def test_keyword_search_stays_with_the_users_finished_documents(db):
         got = select_context(db, QUESTION, mine, doc_id, "umbrella", KEYWORD)
         assert theirs not in {c.document_id for c, _ in got}
     assert len(select_context(db, QUESTION, mine, None, "umbrella", KEYWORD)) == 2
+
+
+def test_several_questions_get_the_lists_they_would_get_alone(db):
+    user = add_user(db)
+    add_document(db, user, ["umbrella stand", "the trip ends", "umbrella trip umbrella", "a trip and a stand", "nothing"])
+    questions = ["umbrella trip", "", "stand", "umbrella umbrella"]
+    together = keyword_ids(db, questions, user, limit=3)
+    assert together == [keyword_ids(db, [q], user, limit=3)[0] for q in questions]
+    assert [len(ids) for ids in together] == [3, 0, 2, 2] and keyword_ids(db, [], user) == []
 
 
 def test_merge_ranks():
@@ -136,3 +145,15 @@ def test_the_steps_in_use_are_the_ones_in_the_constant(db, monkeypatch):
     doc = add_document(db, user, FILLER)
     monkeypatch.setattr(search, "STEPS", Steps(fill=True))
     assert len(select_context(db, QUESTION, user, doc, "clause")) == 7
+
+
+def test_nearest_ids_are_the_ones_find_relevant_chunks_gives(db):
+    mine, other = add_user(db), add_user(db, "b@example.com")
+    doc = add_document(db, mine, FILLER, [3, 8, 1, 2, 5, 4, 7, 6])
+    add_document(db, mine, ["another"], [2.5])
+    add_document(db, mine, ["not read yet"], [0.1], status="processing")
+    theirs = add_document(db, other, ["theirs"], [0.1])
+    for doc_id in (doc, None, theirs):
+        ids = nearest_ids(db, QUESTION, mine, doc_id, 6)
+        assert ids == [c.id for c in find_relevant_chunks(db, QUESTION, mine, doc_id, 6)]
+        assert len(ids) == (0 if doc_id == theirs else 6)

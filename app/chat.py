@@ -2,7 +2,7 @@
 from sqlalchemy.orm import Session
 
 from app.processing.embedder import get_embedding
-from app.processing.search import REFUSAL, generate_answer, select_context
+from app.processing.search import REFUSAL, generate_answer, select_context, start_rewording
 
 NOTHING_FOUND = "I couldn't find any relevant information in your documents."
 
@@ -15,7 +15,8 @@ def is_refusal(answer: str) -> bool:
 
 def answer_question(db: Session, query: str, user_id: int, doc_id: int | None = None) -> dict:
     """Reaches only documents owned by user_id. Raises whatever OpenAI raises."""
-    picked = select_context(db, get_embedding(query), user_id=user_id, doc_id=doc_id, question=query)
+    wordings = start_rewording(query)  # runs while the question is embedded
+    picked = select_context(db, get_embedding(query), user_id=user_id, doc_id=doc_id, question=query, wordings=wordings)
     chunks = [c for c, _ in picked]
     if not chunks:
         return {
