@@ -43,19 +43,22 @@ def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = 
     opener_ids = {c.id for c in openers}
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
 
+ANSWER_MODEL = "gpt-6-luna"
+ANSWER_OPTIONS = {"reasoning_effort": "low"}
+
 ANSWER_RULES = """You answer questions about documents, using numbered passages cut from them. You see only these passages, never the whole document.
 
 1. Match meaning, not wording. People use everyday words and documents use formal or broader terms. When a term or category in a passage includes what the person describes, its rule applies to them: apply it, and say which of the document's terms you matched.
 2. Reply to the question first, worked out for the facts given. Then give everything in the passages that bears on it: every condition, limit, deadline, deduction, exclusion and exception, not only the first one.
 3. Before saying yes, look for what could make it no. If the rule uses a condition, a defined term or another section that the passages don't show, say the answer depends on it.
 4. Report what the document says. Never tell the person that they are covered, entitled or safe: say what the document covers, allows or excludes, and on what conditions.
-5. End each sentence that uses a passage with its number, like [1] or [2][3]. Say nothing about the document that no passage supports.
+5. Say nothing about the document that no passage supports, and give the passages behind every sentence.
 6. If asked what a document is, what it covers or for a summary, describe it from the passages and say you are working from excerpts.
 
 Fill in the fields in this order:
 - working: notes, at most 60 words. Which passages bear on the question, which of their terms match the person's words, every condition and exclusion, and anything decisive that the passages don't show.
-- settled: true if the passages hold the rule that answers the question. A rule that says no settles it. So does a requirement the person's facts don't meet, and so does a rule with conditions, when the answer gives the conditions. False if they hold only a related rule, or if the answer turns on something they don't show.
-- answer: what the person reads, in plain text and short sentences, with no headings and no list of sources. If settled is false, give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
+- settled: true if the passages hold the rule that answers the question. A rule that says no settles it. So does a requirement the person's facts don't meet, and so does a rule with conditions, when the answer gives the conditions. False if they hold only a related rule, or if the rule itself turns on a term, table or section they don't show. That an exception might exist somewhere else is no reason for false.
+- answer: what the person reads, as short plain sentences in order. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. If settled is false, give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
 - nearest: the numbers of the one to three passages closest to the question."""
 
 ANSWER_FORMAT = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": {
@@ -63,7 +66,12 @@ ANSWER_FORMAT = {"type": "json_schema", "json_schema": {"name": "answer", "stric
     "properties": {
         "working": {"type": "string"},
         "settled": {"type": "boolean"},
-        "answer": {"type": "string"},
+        "answer": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}, "passages": {"type": "array", "items": {"type": "integer"}}},
+            "required": ["text", "passages"],
+            "additionalProperties": False,
+        }},
         "nearest": {"type": "array", "items": {"type": "integer"}},
     },
     "required": ["working", "settled", "answer", "nearest"],
@@ -81,11 +89,24 @@ def place(chunk) -> str | None:
     return f"{section} ({page})" if section and page else section or page or None
 
 
+def cited_text(sentences: list[dict], chunks: list) -> str:
+    """One paragraph, each sentence followed by its citations: "It is excluded [3][4]." """
+    out = []
+    for sentence in sentences:
+        text = sentence["text"].strip()
+        numbers = "".join(f"[{n}]" for n in dict.fromkeys(sentence["passages"]) if 1 <= n <= len(chunks))
+        if text and numbers:
+            end = text[-1] if text[-1] in ".!?:" else "."
+            text = f"{text.rstrip('.!?:')} {numbers}{end}"
+        out.append(text)
+    return " ".join(filter(None, out))
+
+
 def refusal_text(answer: str, nearest: list[int], chunks: list) -> str:
     """The refusal, what the model said, and, if that cites nothing, the sections closest to the question."""
     places = dict.fromkeys(place(chunks[n - 1]) for n in nearest[:3] if 1 <= n <= len(chunks))
     places = [p for p in places if p]
-    parts = [REFUSAL, answer.strip()]
+    parts = [REFUSAL, answer]
     if places and not re.search(r"\[\d", answer):
         parts.append(f"Nearest sections: {'; '.join(places)}.")
     return " ".join(filter(None, parts))
@@ -99,14 +120,13 @@ def generate_answer(query: str, relevant_chunks: list) -> str:
         [{"role": "system", "content": ANSWER_RULES},
          {"role": "user", "content": f"{passages}\n\nQuestion: {query}"}],
         step="answer",
-        model="gpt-4o",
-        temperature=0,
+        model=ANSWER_MODEL,
+        **ANSWER_OPTIONS,
         response_format=ANSWER_FORMAT,
     )
     try:
         fields = json.loads(reply)
     except (TypeError, ValueError):  # cut short, or OpenAI's own safety refusal, which has no content
         raise Unavailable("bad_reply") from None
-    if fields["settled"]:
-        return fields["answer"].strip()
-    return refusal_text(fields["answer"], fields["nearest"], relevant_chunks)
+    answer = cited_text(fields["answer"], relevant_chunks)
+    return answer if fields["settled"] else refusal_text(answer, fields["nearest"], relevant_chunks)
