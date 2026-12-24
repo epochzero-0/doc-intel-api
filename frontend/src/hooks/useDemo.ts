@@ -13,7 +13,7 @@ export function useDemo() {
   const [turns, setTurns] = useState<DemoTurn[]>([])
   // The turn last asked or retried, which is the one to announce.
   const [currentId, setCurrentId] = useState<number | null>(null)
-  const [remaining,setRemaining] = useState<number | null>(null)
+  const [remaining, setRemaining] = useState<number | null>(null)
   const [isWorking, setIsWorking] = useState(false)
   const busy = useRef(false)
   const nextId = useRef(1)
@@ -59,5 +59,5 @@ export function useDemo() {
     void run(turn)
   }
 
-  return { policies, turns, current: turns.find((t) => t.id === currentId), ask,retry, remaining, isWorking }
+  return { policies, turns, current: turns.find((t) => t.id === currentId), ask, retry, remaining, isWorking }
 }
