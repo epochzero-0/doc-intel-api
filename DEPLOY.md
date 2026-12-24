@@ -140,19 +140,35 @@ down, and these same two commands bring it back.
 
 ## Limits
 
-| Limit | Value | Where |
-|---|---|---|
-| Demo questions per visitor per day | 20 | `app/limits.py` |
-| Demo spending on OpenAI per day | US$0.50 | `app/limits.py` |
-| Time to answer | 40 s for OpenAI, then a 503 that asks the visitor to try again | `app/openai_client.py` |
+| Limit | Value |
+|---|---|
+| Demo questions per visitor per day | 10 |
+| Demo spending on OpenAI per day | US$0.25 |
+| Questions per account per day, `/documents/chat` and `/documents/search` together | 10 |
+| Spending on OpenAI per day, all accounts together | US$0.25 |
+| Uploads per account per day | 3 |
+| Documents stored per account | 5 |
+| New accounts per day, whole site | 10 |
+| A question | 500 characters |
+| An uploaded file | 5 MB; 100 pages for a PDF; 600,000 characters; 20 MB unpacked for a .docx |
+| Any other request | 64 KB |
+| Documents read at a time | 1 in each of the two server processes; the rest wait as "processing" |
+| Time to answer | 40 s for OpenAI, then a 503 that asks the visitor to try again |
 
-Days are UTC days. The spending limit counts every demo question and its background check, including failed ones. A call
-that times out is recorded as costing nothing, though OpenAI may charge for it.
+The time to answer is in `app/openai_client.py`. Everything else is at the top of `app/limits.py`, with the smaller checks
+that stop a file made to be slow to read.
 
-**Signed-in accounts have no limit on questions or uploads, and anyone can register.** `/stats` counts their questions, but
-only a limit set on the OpenAI account itself would stop the spending.
+- Days are UTC days. A refusal is a 413 (size), 415 (type), 422 (a long question) or 429 (counts and budgets), with a
+  sentence to show as it is and a `code`.
+- Each budget counts every question, including failed ones, and the demo's background checks. The accounts' budget also
+  counts reading uploads. An answer that times out counts as US$0.01, because OpenAI may charge for it and never says how
+  much. Answers already under way when a budget runs out are finished, so a day can end a little over it.
+- Deleting a document doesn't give an upload back. An account that had more than 5 documents before these limits keeps them
+  and can ask about them, and can add one once it has fewer than 5.
+- The account in `DEMO_USER_EMAIL` has no limit on uploads or stored documents. Its files have the same size and page limits.
+- Logging in, listing documents and `/stats` have no limit. Someone sending enough of them can still slow the server down.
 
-US$0.50 allows about TO FILL (A7) demo questions a day: US$0.50 divided by the cost of an answer plus one fifth of the cost of a
+US$0.25 allows about TO FILL (A7) demo questions a day: US$0.25 divided by the cost of an answer plus one fifth of the cost of a
 check. A check costs about US$0.005, an estimate from the 15 answers with claims in `runs/judge-baseline-*.4e55ca5b.jsonl`.
 
 ## Monthly cost
@@ -161,14 +177,16 @@ check. A check costs about US$0.005, an estimate from the 15 answers with claims
 |---|---|
 | AWS: one `t4g.micro` with 16 GB of disk, a public IPv4 address, CloudFront, S3, logs | TO FILL (AWS bill for the first full month) |
 | OpenAI, at 1,000 demo questions a month | TO FILL (A7) |
-| OpenAI, demo at its limit every day of a 31-day month | 15.50 |
+| OpenAI, demo at its limit every day of a 31-day month | 7.75 |
+| OpenAI, accounts at theirs every day of a 31-day month | 7.75 |
 
 The public address is US$0.005 an hour of the AWS line, about US$3.65 a month ([VPC pricing](https://aws.amazon.com/vpc/pricing/)).
 An AWS budget emails when the month passes US$5, or is forecast to. It doesn't see OpenAI's bill.
 
 ## What is logged
 
-One row per question in the `requests` table. Nothing deletes old rows.
+One row per question and per upload in the `requests` table, and one a day for each limit a person runs into. Nothing
+deletes old rows. `/stats` leaves uploads out.
 
 | | Demo | Signed-in |
 |---|---|---|
@@ -176,6 +194,7 @@ One row per question in the `requests` table. Nothing deletes old rows.
 | Milliseconds per step, tokens, cost | yes | yes |
 | The question's text | yes, and the page says so | no |
 | Visitor, as a keyed hash of the IP address | yes | no |
+| The account's number | no | yes |
 | Thumbs up or down, result of the grounded check | yes | no |
 
 The answer's text and the IP address itself are never stored in the table. `/stats` shows totals only, with no question text.
