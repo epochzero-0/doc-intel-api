@@ -46,7 +46,7 @@ class FakeOpenAI:
         if path.endswith("/chat/completions"):
             content = self.answer
             if "response_format" in body:  # the baseline asks for plain text
-                content = json.dumps({"working": "", "settled": True, "nearest": [1],
+                content = json.dumps({"checks": [], "outcome": "answered", "nearest": [1],
                                       "answer": [{"text": self.answer, "passages": [1]}]})
             return {"id": "c", "object": "chat.completion", "created": 0, "model": body["model"],
                     "choices": [{"index": 0, "finish_reason": "stop",

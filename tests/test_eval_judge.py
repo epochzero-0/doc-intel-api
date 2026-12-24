@@ -10,6 +10,7 @@ import judge
 import report
 import runlog
 import sample
+import sample_final
 import score
 
 JUDGE_SETUP = 'judge.cq.EVAL = folder; judge.score.HAND = folder / "hand_scores.csv"'
@@ -163,6 +164,7 @@ def results(tmp_path, monkeypatch):
     monkeypatch.setattr(runlog, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(score.cq, "EVAL", tmp_path)
     monkeypatch.setattr(score, "HAND", tmp_path / "hand_scores.csv")
+    monkeypatch.setattr(score, "HAND_FINAL", tmp_path / "hand_scores_final.csv")
     monkeypatch.setattr(report, "RESULTS", tmp_path / "RESULTS.md")
 
     def add(name, started, rows, right, refused):
@@ -183,10 +185,18 @@ def results(tmp_path, monkeypatch):
 
 def test_report_counts_fixed_broken_and_money(results):
     text = report.render()
-    assert "| baseline-dev | 1 of 3 | 3 of 3 | 1 of 1 | 1 of 2 | 1 of 2 | – |" in text
-    assert "| next-dev | 2 of 3 | 3 of 3 | 0 of 1 | 0 of 2 | 2 of 2 | 1 of 2 |" in text
+    assert "| baseline-dev | 1 of 3 | 1 of 2 | 1 of 1 | 1 of 2 | 3 of 3 | 1 of 2 | – | – |" in text
+    assert "| next-dev | 2 of 3 | 1 of 2 | 0 of 1 | 0 of 2 | 3 of 3 | 2 of 2 | – | 1 of 2 |" in text
     assert "| next-dev | baseline-dev | 2 (q002, q003) | 1 (q001) | 1 (q002) | 0 |" in text
+    assert "not a refusal:** baseline-dev 0 of 2; next-dev 1 of 2 (q001)." in text
     assert "| **All runs** | **0.0840** of 5.00 |" in text
+
+
+def test_correct_is_counted_for_each_document():
+    rows = [{"id": "a", "doc": "x"}, {"id": "b", "doc": "x"}, {"id": "c", "doc": "y"}]
+    verdicts = {"a": {"correct": True}, "b": {"correct": False}, "c": {"correct": True}}
+    assert report.correct_by_document(rows, verdicts) == {"x": (1, 2), "y": (1, 1)}
+    assert "| r | 1 of 2 | 1 of 1 |" in report.by_document([("r", report.correct_by_document(rows, verdicts))])
 
 
 def test_verify_fails_on_a_changed_number(results):
@@ -254,3 +264,56 @@ def test_the_grading_page_holds_what_is_needed_and_no_hint():
     page = sample.card(1, row("q001"), question("q001"), doc, [(1, "14. Motorcycling")])
     assert all(part in page for part in ("scooter crash?", "excluded", "#page=2", "> No [1].", "> 14. Motorcycling"))
     assert not any(word in page.lower() for word in ("judge", "recall", "found", "rank", "refused"))
+
+
+def test_spending_no_log_holds_is_an_estimate_and_in_the_total(results):
+    (results / "runs" / "unlogged.csv").write_text("what,usd\nScratch checks,0.14\n", encoding="utf-8")
+    text = report.render()
+    assert "| Scratch checks | about 0.14, estimate |" in text
+    assert "| **All runs and the estimates** | **0.2240** of 5.00 |" in text
+
+
+def test_the_final_ten_are_two_of_each_type_and_leave_out_what_the_prompt_was_reworded_for():
+    kinds = ("exclusion", "condition", "table", "two-place", "refuse")
+    rows = [{"id": f"q{100 + i}", "run": "final-dev", "type": kinds[i % 5], "answer": "Excluded [3]."} for i in range(25)]
+    never = [{"id": i, "run": "final-dev", "type": "table", "answer": "Excluded [3]."} for i in sample_final.REWORDED_FOR]
+    bare = [{"id": "q200", "run": "final-dev", "type": "refuse", "answer": "It isn't mentioned."}]
+    picked = sample_final.pick(rows + never + bare)
+    assert picked == sample_final.pick(rows + never + bare)
+    assert sorted(r["type"] for r in picked) == sorted(kinds * 2)
+    assert {r["id"] for r in picked} <= {r["id"] for r in rows}
+
+
+def test_the_flag_is_counted_beside_the_judge(results):
+    from app.processing.search import REFUSAL
+
+    assert report.REFUSED == REFUSAL
+    rows = [row("q001"), row("q002"), row("q003", refuse=True, type="refuse", found=())]
+    rows[1]["answer"] = f"{REFUSAL} It isn't listed [1]."
+    log = runlog.Log(results / "runs" / "flag-dev.jsonl", {
+        "kind": "run", "name": "flag-dev", "split": "dev", "commit": "c" * 40, "code_hash": "h" * 64, "models": ["m"],
+        "started": "3", "finished": "x"}, rows)
+    log.save()
+    runlog.Log(judge.judge_log("flag-dev"), {"kind": "judge", "run_sha": runlog.file_sha(log.path), "finished": "x"}, [
+        {"kind": "verdict", "id": r["id"], "correct": True, "grounded": True, "refused": r["id"] != "q001", "cost_usd": 0}
+        for r in rows]).save()
+    assert "| flag-dev | 0 of 1 | 1 of 1 | 1 of 3 |" in report.render()
+
+
+def test_the_final_marks_are_reported_once_they_are_all_in(results):
+    score.HAND_FINAL.write_text("id,run,correct,grounded,note\nq001,baseline-dev,,,\n", encoding="utf-8")
+    assert "Ten more" not in report.render()
+    score.HAND_FINAL.write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,0,\n", encoding="utf-8")
+    text = report.render()
+    assert "match on **0 of 1**: correct on 1, grounded on 0" in text and "isn't a blind check" in text
+
+
+def test_every_wrong_tax_answer_needs_a_cause(results):
+    log = runlog.Log(results / "runs" / "x-tax.jsonl", {"kind": "run", "name": "x-tax"}, [])
+    verdicts = {"t01": {"correct": False}, "t02": {"correct": True}}
+    causes = results / "runs" / "causes.csv"
+    causes.write_text("run,id,cause\nx-tax,t01,the table was cut\n", encoding="utf-8")
+    assert "| x-tax | t01 | the table was cut |" in report.causes_section([(log, verdicts)])
+    causes.write_text("run,id,cause\nx-tax,t02,no\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        report.causes_section([(log, verdicts)])

@@ -1,0 +1,48 @@
+// How long each test question took and what it cost: runs/baseline-test and runs/final-test, timed on a laptop.
+// `testQuestions` has the questions themselves and how each answer was marked.
+export type Skill = 'exclusion' | 'condition' | 'table' | 'two-place' | 'refuse'
+
+export type Timing = { skill: Skill; before: { ms: number; usd: number }; now: { ms: number; usd: number } }
+
+export const timings: Record<string, Timing> = {
+  q002: { skill: 'exclusion', before: { ms: 2336, usd: 0.002710 }, now: { ms: 5409, usd: 0.000831 } },
+  q004: { skill: 'condition', before: { ms: 1385, usd: 0.002831 }, now: { ms: 4680, usd: 0.000994 } },
+  q006: { skill: 'table', before: { ms: 1648, usd: 0.003513 }, now: { ms: 6175, usd: 0.000950 } },
+  q008: { skill: 'two-place', before: { ms: 1219, usd: 0.002771 }, now: { ms: 6399, usd: 0.001030 } },
+  q010: { skill: 'refuse', before: { ms: 1290, usd: 0.002728 }, now: { ms: 4274, usd: 0.000879 } },
+  q012: { skill: 'exclusion', before: { ms: 1319, usd: 0.002798 }, now: { ms: 5021, usd: 0.000833 } },
+  q014: { skill: 'condition', before: { ms: 1745, usd: 0.003106 }, now: { ms: 4967, usd: 0.001059 } },
+  q016: { skill: 'table', before: { ms: 1405, usd: 0.003048 }, now: { ms: 5170, usd: 0.001167 } },
+  q018: { skill: 'two-place', before: { ms: 1427, usd: 0.002813 }, now: { ms: 5376, usd: 0.000846 } },
+  q020: { skill: 'refuse', before: { ms: 1761, usd: 0.003125 }, now: { ms: 4189, usd: 0.000904 } },
+  q022: { skill: 'exclusion', before: { ms: 1443, usd: 0.002858 }, now: { ms: 4259, usd: 0.000900 } },
+  q024: { skill: 'exclusion', before: { ms: 1524, usd: 0.002853 }, now: { ms: 4828, usd: 0.001020 } },
+  q026: { skill: 'condition', before: { ms: 1321, usd: 0.002326 }, now: { ms: 4952, usd: 0.000810 } },
+  q028: { skill: 'condition', before: { ms: 1377, usd: 0.002833 }, now: { ms: 4099, usd: 0.000754 } },
+  q030: { skill: 'table', before: { ms: 1408, usd: 0.003613 }, now: { ms: 4511, usd: 0.001049 } },
+  q032: { skill: 'table', before: { ms: 1734, usd: 0.003851 }, now: { ms: 5089, usd: 0.001014 } },
+  q034: { skill: 'two-place', before: { ms: 1485, usd: 0.002723 }, now: { ms: 5319, usd: 0.000763 } },
+  q036: { skill: 'refuse', before: { ms: 1441, usd: 0.002830 }, now: { ms: 3871, usd: 0.000850 } },
+  q038: { skill: 'refuse', before: { ms: 1279, usd: 0.002780 }, now: { ms: 3982, usd: 0.000553 } },
+  q040: { skill: 'refuse', before: { ms: 1358, usd: 0.002895 }, now: { ms: 4202, usd: 0.000776 } },
+  q042: { skill: 'exclusion', before: { ms: 1442, usd: 0.002788 }, now: { ms: 4172, usd: 0.001019 } },
+  q044: { skill: 'exclusion', before: { ms: 1557, usd: 0.002856 }, now: { ms: 4798, usd: 0.000899 } },
+  q046: { skill: 'condition', before: { ms: 1412, usd: 0.003143 }, now: { ms: 4455, usd: 0.001063 } },
+  q048: { skill: 'condition', before: { ms: 2016, usd: 0.002285 }, now: { ms: 4483, usd: 0.000910 } },
+  q050: { skill: 'table', before: { ms: 1560, usd: 0.003308 }, now: { ms: 4510, usd: 0.001010 } },
+  q052: { skill: 'table', before: { ms: 2445, usd: 0.004068 }, now: { ms: 4847, usd: 0.001094 } },
+  q054: { skill: 'two-place', before: { ms: 1186, usd: 0.002328 }, now: { ms: 4764, usd: 0.000838 } },
+  q056: { skill: 'two-place', before: { ms: 1392, usd: 0.002858 }, now: { ms: 4750, usd: 0.001045 } },
+  q058: { skill: 'refuse', before: { ms: 1551, usd: 0.003226 }, now: { ms: 4991, usd: 0.000824 } },
+  q060: { skill: 'refuse', before: { ms: 1394, usd: 0.002740 }, now: { ms: 4730, usd: 0.000787 } },
+  q062: { skill: 'exclusion', before: { ms: 1344, usd: 0.002886 }, now: { ms: 5383, usd: 0.000978 } },
+  q064: { skill: 'exclusion', before: { ms: 1465, usd: 0.002751 }, now: { ms: 4055, usd: 0.000887 } },
+  q066: { skill: 'condition', before: { ms: 1232, usd: 0.002818 }, now: { ms: 6191, usd: 0.001044 } },
+  q068: { skill: 'condition', before: { ms: 1186, usd: 0.002653 }, now: { ms: 4912, usd: 0.000903 } },
+  q070: { skill: 'table', before: { ms: 1638, usd: 0.003133 }, now: { ms: 4820, usd: 0.000943 } },
+  q072: { skill: 'two-place', before: { ms: 1359, usd: 0.002793 }, now: { ms: 5328, usd: 0.000977 } },
+  q074: { skill: 'two-place', before: { ms: 1341, usd: 0.002770 }, now: { ms: 4194, usd: 0.000850 } },
+  q076: { skill: 'refuse', before: { ms: 2252, usd: 0.002750 }, now: { ms: 4799, usd: 0.000774 } },
+  q078: { skill: 'refuse', before: { ms: 1504, usd: 0.003188 }, now: { ms: 3936, usd: 0.000984 } },
+  q080: { skill: 'refuse', before: { ms: 1688, usd: 0.003125 }, now: { ms: 4525, usd: 0.000896 } },
+}

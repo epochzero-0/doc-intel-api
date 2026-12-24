@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/errors'
 import DemoTurnView from '../components/Demo/DemoTurnView'
 import { Button, ButtonLink } from '../components/ui/Button'
@@ -6,15 +7,9 @@ import Logo from '../components/ui/Logo'
 import Working from '../components/ui/Working'
 import { useDemo } from '../hooks/useDemo'
 import type { DemoTurn } from '../types'
+import { demoExamples, type DemoAsk } from './demoExamples'
 
 const MAX_LENGTH = 500
-
-const EXAMPLES = [
-  'I rented a scooter in Bali and crashed. Does my travel insurance pay?',
-  'My flight was delayed by 8 hours. What can I claim?',
-  'My bag was stolen from a café. Do I need a police report?',
-  'I have asthma. Am I covered if I have an attack overseas?',
-]
 
 function announcement(turn: DemoTurn | undefined) {
   if (!turn) return ''
@@ -26,12 +21,16 @@ function announcement(turn: DemoTurn | undefined) {
 
 export default function Demo() {
   const { policies, turns, current, ask, retry, remaining, isWorking } = useDemo()
-  const [policyId, setPolicyId] = useState('')
-  const [question, setQuestion] = useState('')
+  const navigate = useNavigate()
+  const arrivedWith = useLocation().state as DemoAsk | null
+  const [policyId, setPolicyId] = useState(arrivedWith?.policy ?? '')
+  const [question, setQuestion] = useState(arrivedWith?.question ?? '')
+  const asked = useRef(false)
   const resultsRef = useRef<HTMLElement>(null)
 
   const list = policies.data ?? []
   const policy = list.find((p) => p.id === policyId) ?? list[0]
+  const examples = (policy && demoExamples[policy.id]) ?? []
   const latest = turns[0]
   const canAsk = !!policy && !isWorking
 
@@ -56,13 +55,21 @@ export default function Demo() {
     ask(policy, text.trim())
   }
 
+  // Once the policies are in, ask what the link carried, and drop it so a reload doesn't ask again.
+  useEffect(() => {
+    if (!arrivedWith || !policy || asked.current) return
+    asked.current = true
+    if (policy.id === arrivedWith.policy) ask(policy, arrivedWith.question)
+    navigate('/demo', { replace: true, state: null })
+  }, [arrivedWith, policy, ask, navigate])
+
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
         <nav className="flex items-center" aria-label="Main">
           <ButtonLink to="/stats" variant="quiet" size="sm">
-            Stats
+            Results
           </ButtonLink>
           <ButtonLink to="/register" variant="quiet" size="sm">
             Use your own PDF
@@ -112,7 +119,10 @@ export default function Demo() {
                 <select
                   id="policy"
                   value={policy.id}
-                  onChange={(e) => setPolicyId(e.target.value)}
+                  onChange={(e) => {
+                    setPolicyId(e.target.value)
+                    if (examples.includes(question)) setQuestion('')
+                  }}
                   className="h-11 w-full min-w-0 truncate rounded border border-edge bg-paper px-2 text-base text-ink hover:border-ink"
                 >
                   {list.map((p) => (
@@ -185,29 +195,31 @@ export default function Demo() {
                 </div>
               </form>
 
-              <div className="grid gap-2">
-                <h2 id="examples" className="text-sm font-medium">
-                  Or try one of these
-                </h2>
-                <ul aria-labelledby="examples" className="grid gap-2">
-                  {EXAMPLES.map((example) => (
-                    <li key={example}>
-                      <button
-                        type="button"
-                        aria-disabled={!canAsk}
-                        onClick={() => {
-                          if (!canAsk) return
-                          setQuestion(example)
-                          submit(example)
-                        }}
-                        className="w-full rounded border border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-edge hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                      >
-                        {example}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {examples.length > 0 && (
+                <div className="grid gap-2">
+                  <h2 id="examples" className="text-sm font-medium">
+                    Or try one of these
+                  </h2>
+                  <ul aria-labelledby="examples" className="grid gap-2">
+                    {examples.map((example) => (
+                      <li key={example}>
+                        <button
+                          type="button"
+                          aria-disabled={!canAsk}
+                          onClick={() => {
+                            if (!canAsk) return
+                            setQuestion(example)
+                            submit(example)
+                          }}
+                          className="w-full rounded border border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-edge hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                        >
+                          {example}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           )}
         </section>

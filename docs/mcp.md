@@ -6,7 +6,7 @@ cover it?" and it looks the question up here, then writes the answer from the pa
 The address:
 
 ```
-https://<LIVE ADDRESS, TO FILL IN AFTER THE DEPLOY>/mcp
+https://d2lsz7byx8f9wk.cloudfront.net/mcp
 ```
 
 ## Add it
@@ -25,7 +25,7 @@ read 24 Dec 2026.)
 **Claude Code:**
 
 ```
-claude mcp add --transport http doc-intel <address>
+claude mcp add --transport http doc-intel https://d2lsz7byx8f9wk.cloudfront.net/mcp
 ```
 
 ## What it can do
@@ -72,7 +72,7 @@ a fixed address. CloudFront's origin has to change with it, so run the two comma
 To check it from anywhere, this should print the two tools' names:
 
 ```bash
-curl -s https://<LIVE ADDRESS>/mcp -H 'Content-Type: application/json' \
+curl -s https://d2lsz7byx8f9wk.cloudfront.net/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"'
 ```

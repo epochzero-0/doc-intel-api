@@ -1,8 +1,8 @@
 import axios, { isAxiosError } from 'axios'
 import api from './axios'
-import type { DemoAnswer, DemoPolicy, Stats, Thumbs } from '../types'
+import type { DemoAnswer, DemoPolicy, Thumbs } from '../types'
 
-// The demo and /stats have no login, so they use their own client: no token goes out, and nothing redirects to /login.
+// The demo has no login, so it uses its own client: no token goes out, and nothing redirects to /login.
 // The server ends a question within 45 seconds.
 const http = axios.create({ baseURL: api.defaults.baseURL, timeout: 60_000 })
 
@@ -20,8 +20,6 @@ export const demoApi = {
   feedback: async (requestId: string, thumbs: Thumbs): Promise<void> => {
     await http.post('/demo/feedback', { request_id: requestId, thumbs })
   },
-
-  stats: async (days: number): Promise<Stats> => (await http.get<Stats>('/stats', { params: { days } })).data,
 }
 
 export function demoErrorInfo(error: unknown): { status?: number; code?: string } {

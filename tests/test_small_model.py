@@ -2,6 +2,7 @@
 import json
 import threading
 import time
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import httpx
@@ -34,12 +35,19 @@ BAD_REQUEST = status(openai.BadRequestError, 400, "unsupported_parameter")
 TIMEOUT = openai.APITimeoutError(REQUEST)
 
 
+@dataclass
+class Reply:
+    value: object
+
+
 @pytest.fixture
 def fake(monkeypatch):
     """fake.searches and fake.passages are what each step gets back: a value, or an error to raise."""
     fake = SimpleNamespace(searches=["formal words"], passages=[1], sent=[])
 
     def give(value):
+        if isinstance(value, list) and value and all(isinstance(v, Reply) for v in value):
+            value = value.pop(0).value  # one for each call
         if isinstance(value, Exception):
             raise value
         return value
@@ -89,6 +97,42 @@ def test_the_models_order_comes_first_and_the_rest_keep_theirs(fake):
 def test_a_malformed_ranking_keeps_the_merged_order(fake, reply):
     fake.passages = reply
     assert rerank("q", ["a", "b", "c"]) == [0, 1, 2]
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+def test_an_empty_reply_is_asked_again_once_and_both_calls_are_paid_for(fake, empty):
+    fake.passages = [Reply(empty), Reply([3, 1])]
+    fake.searches = [Reply(empty), Reply(["formal words"])]
+    with record_calls() as calls:
+        assert rerank("q", ["a", "b", "c"]) == [2, 0, 1]
+        assert reword("q") == ["formal words"]
+    assert [c.step for c in calls] == ["rerank", "rerank", "reword", "reword"]
+    assert all(c.cost_usd > 0 for c in calls)
+
+
+def test_two_empty_replies_keep_the_merged_order_and_no_rewording(fake):
+    fake.passages = fake.searches = None
+    assert rerank("q", ["a", "b", "c"]) == [0, 1, 2] and reword("q") == []
+    assert len(fake.sent) == 4
+
+
+def test_asking_again_stays_within_the_steps_limit(fake, monkeypatch):
+    monkeypatch.setattr(small_model, "RERANK_S", 0)
+    fake.passages = [Reply(None), Reply([2, 1])]
+    assert rerank("q", ["a", "b"]) == [0, 1] and len(fake.sent) == 0
+
+    monkeypatch.setattr(small_model, "RERANK_S", 0.5)
+    limits = []
+    real = small_model.chat
+
+    def slow(*args, **kw):
+        limits.append(openai_client._time_left())
+        time.sleep(0.2)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(small_model, "chat", slow)
+    assert rerank("q", ["a", "b"]) == [1, 0]
+    assert limits[1] < 0.35 < limits[0]
 
 
 @pytest.mark.parametrize("error", [SERVER_ERROR, BAD_REQUEST, TIMEOUT, ValueError("odd")])

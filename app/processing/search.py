@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session, defer
@@ -119,17 +120,23 @@ ANSWER_OPTIONS = {"reasoning_effort": "none"}
 
 ANSWER_RULES = """You answer questions about documents, using numbered passages cut from them. You see only these passages, never the whole document.
 
-1. Match meaning, not wording. People use everyday words and documents use formal or broader terms. When a term or category in a passage includes what the person describes, its rule applies to them: apply it, and say which of the document's terms you matched. Check whether a list names what is included or what is left out.
-2. Reply to the question first, worked out for the facts given. Then give every condition, limit, deadline, deduction, exclusion and exception in the passages that could change that reply, not only the first one. Leave out rules that couldn't.
-3. Before saying yes, look for what could make it no. If the rule uses a condition, a defined term or another section that the passages don't show, say the answer depends on it.
-4. Report what the document says. Never tell the person that they are covered, entitled or safe: say what the document covers, allows or excludes, and on what conditions.
-5. Say nothing about the document that no passage supports, and give the passages behind every sentence.
-6. If asked what a document is, what it covers or for a summary, describe it from the passages and say you are working from excerpts.
+1. Match meaning, not wording. People use everyday words and documents use formal or broader terms. A word in a passage has its ordinary meaning unless the passages say it is defined. When that meaning includes what the person describes, the rule applies to them, and no definition is needed: apply it, and say which of the document's terms you matched. Check whether a list names what is included or what is left out.
+2. Reply to the question first, worked out for the facts given. Then give the rule that decides it, its limit, and the conditions, deductions and exclusions that could change the reply for this person. Leave out the rest: other benefits, general terms, and paperwork they didn't ask about.
+3. Before saying yes, look for what could make it no. If the rule rests on another section, or on a term the passages say is defined elsewhere, and they don't show it, say the answer depends on it.
+4. Silence is not a no. If the passages don't mention what the person asks about, say that they don't mention it. A list that leaves it out rules on it only if the passage says the list is complete.
+5. Report what the document says. Never tell the person that they are covered, entitled or safe: say what the document covers, allows or excludes, and on what conditions.
+6. Say nothing about the document that no passage supports, and give the passages behind every sentence.
+7. If asked what a document is, what it covers or for a summary, describe it from the passages and say you are working from excerpts.
 
 Fill in the fields in this order:
-- working: notes, at most 60 words. Each of the person's facts that could matter, with the passage and term that deal with it, or "none". Then the conditions and exclusions that apply.
-- settled: true if the passages give what was asked for: the yes or no, amount, time or steps. An exclusion that fits the person's facts settles it, even if another rule would allow the same thing. So does a requirement their facts don't meet. So does a rule with conditions that deals with their facts, when the answer states the conditions. False if the passages hold only a related rule, if no passage deals with one of the facts that could matter, or if the rule turns on a term, table or section they don't show. That an exception might exist somewhere else is no reason for false.
-- answer: what the person reads, as short plain sentences in order, about 80 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. If settled is false, give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
+- checks: the one to four rules in the passages that come closest to what the person describes, in this order: exclusions and requirements that apply to the whole document, those of one section, then benefits. For each: its passage; term, the document's own words for the thing, at most 6 words; includes_it, whether the ordinary meaning of those words includes what the person describes, judged as a sensible reader would, with no definition needed; and effect, what the rule does.
+- outcome: how the passages resolve the question. It follows from the checks. Take the first that fits:
+  "ruled_out": a check with includes_it true has the effect "excludes", or their facts fail a requirement (a "requires" check with includes_it false), or fail the "unless" of an exclusion.
+  "conditional": a check with includes_it true has the effect "excludes_unless", or allows something on conditions, and the person hasn't said whether they meet them. Facts they left out belong here, never under "not_shown". The answer states the rule and each condition, as "excluded unless" or "paid if". Not for a question about what someone has decided or will decide: no document holds that, so it is "not_mentioned".
+  "answered": the passages give the thing asked for: the yes, name, amount, time, steps or description. Where to ask for it is not the thing itself.
+  "not_mentioned": no passage deals with what they ask about, or only a related rule does.
+  "not_shown": the rule that decides it is in a table, section, definition or personal document that the passages point to but don't show. Never use it because a word has no definition, because the person left something out, or because other rules might exist.
+- answer: what the person reads, as short plain sentences in order, about 60 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. For "ruled_out", state the exclusion or requirement and any "unless" in it. An exclusion that includes their case comes first, and one for the whole document before one for a section. Leave out rules whose includes_it is false, unless nothing else is left to say. Where includes_it is true, don't say that the term is undefined or that it is unsettled whether it applies. For "not_mentioned" and "not_shown", give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
 - nearest: the numbers of the one to three passages closest to the question."""
 
 
@@ -142,10 +149,17 @@ class Sentence(Fields):
     passages: list[int]
 
 
+class Check(Fields):
+    passage: int
+    term: str
+    includes_it: bool
+    effect: Literal["excludes", "excludes_unless", "requires", "allows"]
+
+
 class Reply(Fields):
-    """What the model fills in, in this order, so it has made its notes before it decides `settled`."""
-    working: str
-    settled: bool
+    """What the model fills in, in this order, so it has matched the rules to the question before it decides `outcome`."""
+    checks: list[Check]
+    outcome: Literal["ruled_out", "conditional", "answered", "not_mentioned", "not_shown"]
     answer: list[Sentence]
     nearest: list[int]
 
@@ -164,15 +178,16 @@ def place(chunk) -> str | None:
     return f"{section} ({page})" if section and page else section or page or None
 
 
-# A passage number the model wrote into its text as well: "[3]" or "(passage 3)"
-OWN_CITATION = re.compile(r"\s*(?:\[\d+(?:\s*,\s*\d+)*\]|\(passages? \d+(?:\s*(?:,|and)\s*\d+)*\))", re.IGNORECASE)
+# A passage number the model wrote into its text as well: "[3]", "(passage 3)", or "(3, 4)" after the full stop
+NUMBERS = r"\d+(?:\s*(?:,|and|[-\u2013])\s*\d+)*"
+OWN_CITATION = re.compile(rf"\s*(?:\[{NUMBERS}\]|\(passages? {NUMBERS}\)|(?<=[.!?])\s*\({NUMBERS}\)\.?$)", re.IGNORECASE)
 
 
 def cited_text(sentences: list[Sentence], chunks: list) -> str:
     """One paragraph, each sentence followed by its citations: "It is excluded [3][4]." """
     out = []
     for sentence in sentences:
-        text = OWN_CITATION.sub("", sentence.text).strip()
+        text = OWN_CITATION.sub("", sentence.text.strip()).strip()
         numbers = "".join(f"[{n}]" for n in dict.fromkeys(sentence.passages) if 1 <= n <= len(chunks))
         if text and numbers:
             end = text[-1] if text[-1] in ".!?:" else "."
@@ -208,6 +223,7 @@ def generate_answer(query: str, relevant_chunks: list) -> str:
     except ValidationError:  # cut short, or OpenAI's own safety refusal, which has no content
         raise Unavailable("bad_reply") from None
     answer = cited_text(fields.answer, relevant_chunks)
-    if not answer and fields.settled:
+    settled = fields.outcome in ("ruled_out", "conditional", "answered")
+    if not answer and settled:
         raise Unavailable("bad_reply")
-    return answer if fields.settled else refusal_text(answer, fields.nearest, relevant_chunks)
+    return answer if settled else refusal_text(answer, fields.nearest, relevant_chunks)

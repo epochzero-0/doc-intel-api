@@ -1,9 +1,11 @@
-"""Write RESULTS.md from runs/. Nothing in it is typed by hand.
+"""Write RESULTS.md from runs/. Only runs/unlogged.csv (estimates) and runs/causes.csv (why an
+answer was wrong) are typed by hand.
 
     python eval/report.py             write it
     python eval/report.py --verify    recompute it; exit 1 if RESULTS.md says anything else
 """
 import argparse
+import csv
 import difflib
 import sys
 
@@ -15,6 +17,7 @@ from score import names, of
 
 RESULTS = ROOT / "RESULTS.md"
 BUDGET_USD = 5.00
+REFUSED = "I don't have enough information in your documents to settle this."  # app/processing/search.py's REFUSAL
 ALSO_AGAINST = {"combined-dev": "answers-luna-dev"}  # besides the first run and the one before: the same answers, old search
 SPLITS = {"test": "Test questions", "dev": "Dev questions, used for tuning", "other": "The tax guide"}
 
@@ -24,11 +27,14 @@ def table(head: list[str], rows: list[list[str]]) -> list[str]:
 
 
 def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> list[str]:
-    marks, costs, types, against = [], [], [], []
+    marks, costs, types, docs, wrong, against = [], [], [], [], [], []
     for log, verdicts in runs:
         rows, name = log.of("question"), log.header["name"]
         s = score.summary(rows, verdicts, questions)
-        marks.append([name, *(of(s[k]) for k in ("correct", "grounded", "wrong_answers", "wrong_refusals", "recall", "right_page"))])
+        marks.append([name, *(of(s[k]) for k in ("correct", "right_answerable", "wrong_answers", "wrong_refusals", "grounded", "recall",
+                                             "both_places", "right_page"))])
+        docs.append((name, correct_by_document(rows, verdicts)))
+        wrong.append(f"{name} {answered_wrong(rows, verdicts)}")
         costs.append([name, f"{s['p50']:,}", f"{s['p95']:,}", f"{s['usd_per_1000']:.2f}",
                       ", ".join(f"`{m}`" for m in log.header["models"]), f"`{log.header['commit'][:7]}`",
                       f"`{log.header['code_hash'][:12]}`"])
@@ -44,12 +50,38 @@ def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> 
             against.append(row)
 
     lines = ["", f"## {title}", "",
-             *table(["Run", "Correct", "Grounded", "Wrong answers given", "Wrong refusals", "Recall@5", "Right page"], marks),
+             *table(["Run", "Correct", "Correct, answerable", "No-answer questions answered", "Wrong refusals", "Grounded", "Recall@5",
+                     "Both places found", "Right page"], marks),
+             "", "**Answerable questions that got a wrong or incomplete answer, not a refusal:** " + "; ".join(wrong) + ".",
              "", "Correct by type of question:", "", *table(["Run", *score.cq.PER_SPLIT], types), "",
+             *by_document(docs),
              *table(["Run", "p50 ms", "p95 ms", "US$ per 1,000 questions", "Models", "Commit", "Code hash"], costs)]
     if against:
         lines += ["", *table(["Run", "Against", "Correct: fixed", "Correct: broken", "Recall@5: fixed", "Recall@5: broken"], against)]
     return lines
+
+
+def answered_wrong(rows: list[dict], verdicts: dict) -> str:
+    if not verdicts:
+        return "–"
+    answerable = [r["id"] for r in rows if not r["refuse"]]
+    found = sorted(i for i in answerable if score.answered_wrong(verdicts[i]))
+    return f"{len(found)} of {len(answerable)}" + (f" ({', '.join(found)})" if found else "")
+
+
+def correct_by_document(rows: list[dict], verdicts: dict) -> dict:
+    marks = {}
+    for r in rows:
+        marks.setdefault(r["doc"], []).append(verdicts[r["id"]]["correct"] if verdicts else None)
+    return {doc: (sum(m), len(m)) if verdicts else None for doc, m in marks.items()}
+
+
+def by_document(docs: list[tuple[str, dict]]) -> list[str]:
+    names_of = list(dict.fromkeys(doc for _, counts in docs for doc in counts))
+    if len(names_of) < 2:
+        return []
+    return ["Correct by document:", "",
+            *table(["Run", *names_of], [[name, *(of(counts.get(doc)) for doc in names_of)] for name, counts in docs]), ""]
 
 
 def unique(first, previous):
@@ -155,6 +187,39 @@ def judge_section() -> list[str]:
             *rubric_versions(score.attempts())]
 
 
+def final_judge_section() -> list[str]:
+    match = score.hand_agreement(score.HAND_FINAL)
+    if not match:
+        return []
+    return ["", "### Ten more, from the final version", "",
+            f"The author marked {match['n']} answers from `final-dev`, two of each type of question. Both of the judge's marks "
+            f"match on **{match['both']} of {match['n']}**: correct on {match['correct']}, grounded on {match['grounded']}. "
+            f"They differ on {names(match['differ'])}.", "",
+            "This isn't a blind check: the author had seen the run's totals and a suggested set of marks before marking. "
+            "Neither the rubric nor the marks were changed after comparing."]
+
+
+def flag_section(runs: list[tuple[Log, dict]], questions: dict) -> list[str]:
+    """Runs of a version that has the API's `refused` flag: it is set when the answer opens with this sentence."""
+    rows = []
+    for log, verdicts in runs:
+        answers = log.of("question")
+        refused = {r["id"]: r["answer"].startswith(REFUSED) for r in answers}
+        if not verdicts or not any(refused.values()):
+            continue
+        no_answer = [r["id"] for r in answers if r["refuse"]]
+        rows.append([log.header["name"], of((sum(not verdicts[i]["refused"] for i in no_answer), len(no_answer))),
+                     of((sum(not refused[i] for i in no_answer), len(no_answer))),
+                     of((sum(verdicts[i]["refused"] and not refused[i] for i in refused), len(refused)))])
+    if not rows:
+        return []
+    return ["", "## Known limit: the `refused` flag", "",
+            "The API's `refused` can be false on a reply whose text says the document doesn't settle the question, so the demo "
+            "shows it as an answer. The tables above go by the judge, who reads the text.", "",
+            *table(["Run", "No-answer questions answered, by the judge", "The same, by the flag",
+                    "Judge says refused, flag says answered"], rows)]
+
+
 def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
     if len(tried) == 1:
         return ["One version of the rubric was tried."]
@@ -163,6 +228,38 @@ def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
             *table(["Rubric", "Both marks", "Correct", "Grounded", "Differ on"],
                    [[f"`{rubric}`", *(of((m[k], m["n"])) for k in ("both", "correct", "grounded")), names(m["differ"])]
                     for rubric, m in tried])]
+
+
+def causes_section(runs: list[tuple[Log, dict]]) -> list[str]:
+    """Why each wrong answer was wrong, for the tax guide's runs and the final test run."""
+    path = runlog.RUNS / "causes.csv"
+    runs = [r for r in runs if r[0].header["name"].endswith("-tax") or r[0].header["name"] == "final-test"]
+    if not runs or not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        causes = {(r["run"], r["id"]): r["cause"] for r in csv.DictReader(f)}
+    rows = []
+    for log, verdicts in runs:
+        name = log.header["name"]
+        wrong = sorted(i for i, v in verdicts.items() if not v["correct"])
+        if set(wrong) != {i for run, i in causes if run == name}:
+            raise SystemExit(f"runs/causes.csv doesn't name the wrong answers of {name}: {', '.join(wrong)}")
+        rows += [[name, i, causes[name, i]] for i in wrong]
+    return ["", "Why each wrong answer was wrong, written by hand after reading it:", "",
+            *table(["Run", "Question", "Cause"], rows)]
+
+
+TAX_NOTE = ["", "15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app "
+            "was changed for this document or after seeing these scores."]
+
+
+def unlogged() -> list[dict]:
+    """Spending no log holds, as {what, usd}: estimates."""
+    path = runlog.RUNS / "unlogged.csv"
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def render() -> str:
@@ -178,6 +275,9 @@ def render() -> str:
                   "document doesn't answer, correct is saying so.",
                   "- **Grounded:** every claim is supported by the passage it cites. A plain refusal claims nothing, so it counts "
                   "as grounded.",
+                  "- **No-answer questions answered:** out of the questions the document doesn't answer only. 0 there doesn't mean "
+                  "no wrong answers: a wrong answer to a question the document does answer is on its own line under each table.",
+                  "- **Both places found:** for questions whose answer is in two places, both are in the first five.",
                   "- **Recall@5:** the passages a right answer needs are in the first five found.",
                   "- **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.",
                   "- Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.",
@@ -188,12 +288,18 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
-    lines += reading_section(logs) + searching_section(logs) + judge_section()
+            lines += TAX_NOTE if split == "other" else []
+            lines += causes_section(chosen)
+    lines += reading_section(logs) + searching_section(logs) + judge_section() + final_judge_section()
+    lines += flag_section([(log, score.judged(log.header["name"])) for log in runs], questions)
 
-    total = sum(log.cost() for log in logs)
+    estimates = unlogged()
+    total = sum(log.cost() for log in logs) + sum(float(r["usd"]) for r in estimates)
+    label = "**All runs and the estimates**" if estimates else "**All runs**"
     lines += ["", "## Spent on OpenAI", "",
               *table(["What", "US$"], [*([f"`{log.path.name}`", f"{log.cost():.4f}"] for log in logs),
-                                       ["**All runs**", f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
+                                       *([r["what"], f"about {float(r['usd']):.2f}, estimate"] for r in estimates),
+                                       [label, f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
     return "\n".join(lines) + "\n"
 
 
