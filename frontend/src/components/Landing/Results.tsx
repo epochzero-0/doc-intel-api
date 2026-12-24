@@ -13,32 +13,6 @@ const RIGHT: Record<Version, number> = {
   now: testQuestions.filter((q) => q.now === 'right').length,
 }
 
-// Counts from the last value to the new one.
-function useCount(target: number) {
-  const [shown, setShown] = useState(target)
-  const last = useRef(target)
-
-  useEffect(() => {
-    const from = last.current
-    if (from === target) return
-    if (reducedMotion()) {
-      last.current = target
-      setShown(target)
-      return
-    }
-    const start = performance.now()
-    let frame = requestAnimationFrame(function tick(now) {
-      const done = Math.min(1, Math.max(0, (now - start) / 750))
-      last.current = Math.round(from + (target - from) * done)
-      setShown(last.current)
-      if (done < 1) frame = requestAnimationFrame(tick)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [target])
-
-  return shown
-}
-
 // The policy as a stack, with the page that holds the rule pulled out. Its lines are drawn where the real
 // page has them, without the words, and the few words that settle it are shown.
 function PolicyPages({ q }: { q: TestQuestion }) {
@@ -50,7 +24,8 @@ function PolicyPages({ q }: { q: TestQuestion }) {
   const page = q.page ?? Math.floor(pages / 2) + 1
 
   let label = `Not in any of the ${pages} pages`
-  if (q.page) label = q.now === 'right' ? `Page ${q.page} of ${pages}` : `The rule it needed: page ${q.page} of ${pages}`
+  if (q.page)
+    label = q.now === 'right' ? `Page ${q.page} of ${pages}` : `The rule it needed: page ${q.page} of ${pages}`
 
   const { left, sheets } = stack({ width: width - 20, pageWidth: w, pageHeight: h, page, pages, top, spread: 46 })
   const x = left + 10
@@ -112,7 +87,8 @@ function Reply({ q }: { q: TestQuestion }) {
       <p className={`${css.said} ${q.answer.length > 330 ? css.long : ''}`}>{q.answer}</p>
       {q.note && <p className={css.note}>{q.note}</p>}
       <a className={css.src} href={q.page ? `${url}#page=${q.page}` : url} target="_blank" rel="noopener noreferrer">
-        {q.page ? `Open page ${q.page} of the ${q.policy} policy` : `Open the ${q.policy} policy`} <span aria-hidden>↗</span>
+        {q.page ? `Open page ${q.page} of the ${q.policy} policy` : `Open the ${q.policy} policy`}{' '}
+        <span aria-hidden>↗</span>
       </a>
     </div>
   )
@@ -124,11 +100,10 @@ export default function Results() {
   const [picked, setPicked] = useState(() => testQuestions.findIndex((q) => q.question.includes('campervan')))
   const [seen, setSeen] = useState(false)
   const row = useRef<HTMLDivElement>(null)
-  const count = useCount(RIGHT[version])
   const q = testQuestions[picked]
   const pick = (i: number) => setPicked((i + testQuestions.length) % testQuestions.length)
 
-  // Opens on the first version's score, then fills up to today's once it's on screen
+  // The squares open on the first version's marks, then fill up to today's once they're on screen
   useEffect(() => {
     if (!row.current) return
     let timer: ReturnType<typeof setTimeout>
@@ -161,12 +136,7 @@ export default function Results() {
     <section className={css.proof} aria-labelledby="score">
       <div className={css.wrap}>
         <div className={css.score}>
-          <h2 id="score">
-            <span className="sr-only">It got {RIGHT.now} of 40 right.</span>
-            <span aria-hidden>
-              {version === 'now' ? 'It' : 'The first version'} got {count} of 40 right.
-            </span>
-          </h2>
+          <h2 id="score">It got {RIGHT.now} of 40 right.</h2>
           <p className="text-muted">
             40 questions about real travel policies. The first version got {RIGHT.before}.{' '}
             <Link className={css.link} to="/stats">
