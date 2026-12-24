@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models, schemas, auth, demo, limits, uploads
@@ -69,6 +69,13 @@ async def refused(request, exc):
 def home():
     return {"message": "Welcome to the Doc Intel API. Go to /docs for the UI."}
 
+ADDED_COLUMNS = [
+    ("documents", "storage_key", "VARCHAR"),
+    ("chunks", "page_start", "INTEGER"),
+    ("chunks", "page_end", "INTEGER"),
+    ("chunks", "section", "VARCHAR"),
+]
+
 @app.on_event("startup")
 def startup_event():
     with engine.begin() as conn:
@@ -76,11 +83,11 @@ def startup_event():
         # at once makes one fail to start.
         conn.execute(text("SELECT pg_advisory_xact_lock(463001)"))
         Base.metadata.create_all(bind=conn)
-        # create_all doesn't add columns to an existing table
-        conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_key VARCHAR"))
-        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS page_start INTEGER"))
-        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS page_end INTEGER"))
-        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS section VARCHAR"))
+        # create_all doesn't add columns to an existing table. ALTER TABLE waits for every question being answered, and
+        # new ones wait behind it, even with IF NOT EXISTS and nothing to add: so it runs only for a missing column.
+        for table, column, kind in ADDED_COLUMNS:
+            if column not in {c["name"] for c in inspect(conn).get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {kind}"))
 
 @app.post("/auth/register", response_model=schemas.UserOut)
 def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
