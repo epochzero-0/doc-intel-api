@@ -72,13 +72,18 @@ PRICES = {
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
     "gpt-6.2-sol": (2.00, 0.10, 10.00),
 }
+# A token written to the cache costs this many times the input price, at the default 30 minutes of retention. Models
+# before gpt-5.6 don't charge for it. https://developers.openai.com/api/docs/guides/prompt-caching, read 24 Dec 2026.
+CACHE_WRITE = {"gpt-6-luna": 1.25, "gpt-6.1-terra": 1.25, "gpt-6.2-sol": 1.25}
 
 
-def cost_usd(model: str, tokens_in: int, tokens_cached: int, tokens_out: int) -> float:
-    """tokens_in includes the cached ones, as OpenAI reports it. A model with no price raises KeyError:
-    a cost logged as 0 would slip past the daily cap."""
+def cost_usd(model: str, tokens_in: int, tokens_cached: int, tokens_out: int, *, tokens_written: int = 0) -> float:
+    """tokens_in includes the cached and the written ones, as OpenAI reports it. Without tokens_written the charge for
+    writing isn't in the result: eval/judge.py adds it itself. A model with no price raises KeyError: a cost logged
+    as 0 would slip past the daily cap."""
     price_in, price_cached, price_out = PRICES[model]
-    return ((tokens_in - tokens_cached) * price_in + tokens_cached * price_cached + tokens_out * price_out) / 1e6
+    extra = tokens_written * price_in * (CACHE_WRITE.get(model, 1) - 1)
+    return ((tokens_in - tokens_cached) * price_in + tokens_cached * price_cached + tokens_out * price_out + extra) / 1e6
 
 
 @dataclass
@@ -88,6 +93,7 @@ class Call:
     ms: int
     tokens_in: int = 0
     tokens_cached: int = 0
+    tokens_written: int = 0  # to the cache
     tokens_out: int = 0
     cost_usd: float = 0.0
     error: str | None = None  # the exception's class name, or Unavailable's cause
@@ -188,8 +194,11 @@ def _recorded(step: str, model: str, send):
         usage = response.usage
         call.tokens_in = usage.prompt_tokens
         call.tokens_out = getattr(usage, "completion_tokens", 0) or 0
-        call.tokens_cached = getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", 0) or 0
-        call.cost_usd = cost_usd(model, call.tokens_in, call.tokens_cached, call.tokens_out)
+        details = getattr(usage, "prompt_tokens_details", None)
+        call.tokens_cached = getattr(details, "cached_tokens", 0) or 0
+        call.tokens_written = getattr(details, "cache_write_tokens", 0) or 0
+        call.cost_usd = cost_usd(model, call.tokens_in, call.tokens_cached, call.tokens_out,
+                                 tokens_written=call.tokens_written)
         return response
     except Exception as e:
         call.error = e.cause if isinstance(e, Unavailable) else type(e).__name__

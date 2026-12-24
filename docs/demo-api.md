@@ -160,4 +160,5 @@ Any share, time or cost is `null` when there's nothing to compute it from.
 - `daily` is oldest first with one row per UTC day, including days with no questions.
 - `questions` counts every one that got an answer, a refusal or an error. One stopped by a limit isn't counted.
 - `errors` are 5xx responses. The uptime check reads `last_hour`.
-- The grounded share is `grounded / grounded_checked`: 1 in 5 demo answers is checked.
+- The grounded share is `grounded / grounded_checked`: 1 in 5 demo answers that aren't plain refusals is checked, in the
+  background.

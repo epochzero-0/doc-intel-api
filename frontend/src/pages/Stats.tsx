@@ -96,8 +96,9 @@ function Numbers({ data }: { data: StatsData }) {
             value={t.grounded_checked ? `${t.grounded} of ${t.grounded_checked} checked` : null}
             note={share(t.grounded, t.grounded_checked)}
           >
-            About 1 in 5 demo answers gets an automatic check: does the text it was written from support what it says?
-            {unsupported > 0 && ` ${count(unsupported, 'answer')} said something the text didn't support.`}
+            About 1 in 5 demo answers that aren't plain refusals gets an automatic check: do the passages it cites support
+            what it says?
+            {unsupported > 0 && ` ${count(unsupported, 'answer')} said something they didn't support.`}
           </Figure>
         }
         chart={

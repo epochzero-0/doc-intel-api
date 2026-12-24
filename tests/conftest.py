@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import chat, main
+from app import chat, demo, main
 from app.database import Base, engine
 from app.storage import LocalStorage
 
@@ -37,6 +37,7 @@ def no_openai(monkeypatch):
     monkeypatch.setattr(main, "get_embeddings", lambda texts: [FAKE_VECTOR for _ in texts])
     monkeypatch.setattr(chat, "get_embedding", lambda text: FAKE_VECTOR)
     monkeypatch.setattr(chat, "generate_answer", lambda query, chunks: "\n".join(c.content for c in chunks))
+    monkeypatch.setattr(demo, "CHECK_SHARE", 0.0)  # the grounded check
 
 
 @pytest.fixture(autouse=True)

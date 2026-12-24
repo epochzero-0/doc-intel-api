@@ -20,6 +20,7 @@ QUESTIONS_PER_DAY = 20
 USD_PER_DAY = 0.50
 # Held against the budget while a question is being answered, then replaced by its real cost. About twice
 # what an answer costs. If the server dies or the log can't be written, it stays until midnight.
+# A grounded check holds as much again while it runs.
 USD_HELD = 0.01
 IN_PROGRESS = 0  # the status of a row whose answer isn't done
 LOCK = 463002  # startup uses 463001
