@@ -48,7 +48,7 @@ export default function Landing() {
 
       <main>
         <Story buttons={buttons} />
-        <Results resultsUrl={`${REPO}/blob/main/RESULTS.md`} />
+        <Results />
         <section className={css.end} aria-labelledby="try">
           <div className={`${css.wrap} ${css.endGrid}`}>
             <div>

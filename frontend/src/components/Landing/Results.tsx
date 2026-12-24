@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { reducedMotion, useSize } from '../../hooks/useSize'
 import { policies, testQuestions, type Mark, type TestQuestion } from '../../pages/testQuestions'
 import { stack } from './stack'
@@ -106,6 +107,7 @@ function Reply({ q }: { q: TestQuestion }) {
   const { url } = policies[q.policy]
   return (
     <div className={css.reply}>
+      <p className={css.asked}>{q.question}</p>
       <span className={`${css.tag} ${css[q.now]}`}>{LABEL[q.now]}</span>
       <p className={`${css.said} ${q.answer.length > 330 ? css.long : ''}`}>{q.answer}</p>
       {q.note && <p className={css.note}>{q.note}</p>}
@@ -117,7 +119,7 @@ function Reply({ q }: { q: TestQuestion }) {
 }
 
 // The 40 test questions as a row of small pages, with one always open.
-export default function Results({ resultsUrl }: { resultsUrl: string }) {
+export default function Results() {
   const [version, setVersion] = useState<Version>(() => (reducedMotion() ? 'now' : 'before'))
   const [picked, setPicked] = useState(() => testQuestions.findIndex((q) => q.question.includes('campervan')))
   const [seen, setSeen] = useState(false)
@@ -160,18 +162,16 @@ export default function Results({ resultsUrl }: { resultsUrl: string }) {
       <div className={css.wrap}>
         <div className={css.score}>
           <h2 id="score">
-            <span className="sr-only">
-              It got {RIGHT.now} of 40 right. The first version got {RIGHT.before}.
-            </span>
+            <span className="sr-only">It got {RIGHT.now} of 40 right.</span>
             <span aria-hidden>
               {version === 'now' ? 'It' : 'The first version'} got {count} of 40 right.
             </span>
           </h2>
           <p className="text-muted">
-            Questions about seven travel policies, kept aside while I built it. On a US tax guide: 12 of 15, up from 6.{' '}
-            <a className={css.link} href={resultsUrl}>
-              How it was marked
-            </a>
+            40 questions about real travel policies. The first version got {RIGHT.before}.{' '}
+            <Link className={css.link} to="/stats">
+              See the results
+            </Link>
           </p>
         </div>
 
@@ -197,25 +197,21 @@ export default function Results({ resultsUrl }: { resultsUrl: string }) {
               {LABEL[mark]}
             </span>
           ))}
-          <button type="button" onClick={() => setVersion(version === 'now' ? 'before' : 'now')}>
-            {version === 'now' ? 'Show the first version' : 'Show it now'}
-          </button>
+          <div className={css.turn}>
+            <button type="button" onClick={() => pick(picked - 1)}>
+              Previous
+            </button>
+            <button type="button" onClick={() => pick(picked + 1)}>
+              Next question
+            </button>
+          </div>
         </div>
 
         <div className={css.case}>
-          <div className={css.ask}>
-            <p aria-live="polite">{q.question}</p>
-            <div>
-              <button type="button" onClick={() => pick(picked - 1)}>
-                Previous
-              </button>
-              <button type="button" onClick={() => pick(picked + 1)}>
-                Next question
-              </button>
-            </div>
-          </div>
           {/* a new key replays the animation, once for coming into view and once for each question */}
-          <Reply key={`reply-${q.id}`} q={q} />
+          <div aria-live="polite">
+            <Reply key={`reply-${q.id}`} q={q} />
+          </div>
           <PolicyPages key={`pages-${q.id}-${seen}`} q={q} />
         </div>
       </div>

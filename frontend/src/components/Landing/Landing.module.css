@@ -253,22 +253,18 @@
 
 /* The results */
 .proof {
-  padding: 40px 0 56px;
+  padding: 96px 0 110px;
   border-top: 1px solid var(--line);
 }
 .score {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px 64px;
-  margin-bottom: 18px;
+  margin-bottom: 34px;
 }
 .score h2 {
   font-variant-numeric: tabular-nums;
 }
 .score p {
-  max-width: 50ch;
-  font-size: 15px;
+  margin-top: 14px;
+  font-size: 18px;
 }
 .row {
   display: grid;
@@ -308,7 +304,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 22px;
-  margin: 8px 0 18px;
+  margin: 12px 0 72px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -330,30 +326,32 @@
   background: #fff;
   box-shadow: inset 0 0 0 2px var(--bad);
 }
-.key button {
-  margin-left: auto;
-  padding: 6px 0;
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 4px;
-}
-.key button:hover {
-  color: var(--ink);
-}
 .case {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 64px;
 }
-.case .ask {
-  grid-column: 1 / -1;
+.turn {
+  display: flex;
+  gap: 22px;
+  margin-left: auto;
+  font-size: 15px;
+  color: var(--ink);
+}
+.turn button {
+  padding: 6px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+.turn button:hover {
+  text-decoration-color: var(--ink);
 }
 .reply {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
-  padding-top: 24px;
+  gap: 18px;
 }
 .reply > * {
   animation: rise 0.45s backwards;
@@ -363,6 +361,11 @@
 }
 .reply > :nth-child(n + 3) {
   animation-delay: 0.16s;
+}
+.asked {
+  max-width: 46ch;
+  font-size: 18px;
+  text-wrap: pretty;
 }
 .tag {
   padding: 0 7px;
@@ -382,11 +385,11 @@
   box-shadow: inset 0 0 0 1px var(--bad);
 }
 .said {
-  font: 400 clamp(19px, 1.55vw, 23px) / 1.45 var(--serif);
+  font: 400 clamp(21px, 1.8vw, 27px) / 1.4 var(--serif);
   text-wrap: pretty;
 }
 .long {
-  font-size: 18px;
+  font-size: 19px;
 }
 .note {
   padding-left: 12px;
@@ -395,8 +398,7 @@
 }
 .fan {
   position: relative;
-  height: clamp(270px, 100vh - 352px, 440px);
-  margin-top: 16px;
+  height: clamp(320px, 100vh - 330px, 460px);
 }
 .fan .sheet {
   transition: none;
@@ -571,13 +573,7 @@
     position: absolute;
   }
   .proof {
-    padding: 56px 0;
-  }
-  .score {
-    display: block;
-  }
-  .score p {
-    margin-top: 14px;
+    padding: 64px 0;
   }
   .row {
     grid-template-columns: repeat(20, 1fr);
@@ -589,16 +585,14 @@
   .row button[aria-pressed='true'] {
     height: 28px;
   }
-  .key button {
+  .key {
+    margin-bottom: 44px;
+  }
+  .turn {
     margin-left: 0;
   }
   .case {
     display: block;
-  }
-  .case .ask {
-    display: grid;
-    gap: 8px;
-    padding: 16px;
   }
   .fan {
     height: 330px;
