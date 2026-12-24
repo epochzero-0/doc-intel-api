@@ -5,7 +5,9 @@
 
 Writes runs/<name>.jsonl. The first line says what made it; then one row per document loaded and per question asked. A
 killed run carries on when the same command is run again, and a finished one is never overwritten. The log holds passage
-ids and pages, never passage text.
+ids and pages, never passage text. Where an answer copies more than 14 words in a row from a passage, the log says
+"[19 words quoted from the document]" instead and the row has "quotes_cut"; the full answer goes to runs/full/, which
+isn't tracked.
 """
 import argparse
 import csv
@@ -271,8 +273,7 @@ def main(argv=None) -> int:
             p["sha"] = runlog.sha(passage)
         gold = gold_ranks(q["gold"], texts)
         log.add({"kind": "question", "id": q["id"], "doc": q["doc"], "type": q["type"], "refuse": q["refuse"],
-                 "passages": passages, "gold": gold, "answer": answer,
-                 "copied_words": runlog.copied_words(answer, texts), "ms": ms,
+                 "passages": passages, "gold": gold, **runlog.public_answer(args.name, q["id"], answer, texts), "ms": ms,
                  "steps": [{"step": c.step, "model": c.model, "ms": c.ms} for c in calls], **usage(calls)})
         print(f"{q['id']}: gold {sum(g['found'] for g in gold)}/{len(gold)}, {ms} ms")
     log.finish()

@@ -1,4 +1,4 @@
-"""Pick 20 answers for the author to mark by hand, before the judge marks any.
+"""Pick 20 answers for the author to mark, before the judge marks any.
 
     python eval/sample.py        from runs/baseline-dev.jsonl and runs/baseline-test.jsonl
 
@@ -111,7 +111,7 @@ def main(argv=None) -> int:
         log = Log.read(runlog.RUNS / f"{name}.jsonl")
         if not log.header["finished"]:
             raise SystemExit(f"REFUSED: {name} isn't finished")
-        rows += [{**r, "run": name} for r in log.of("question")]
+        rows += [{**r, "run": name, "answer": runlog.full_answer(name, r)} for r in log.of("question")]
     questions = score.load_questions()
     with CORPUS.open(encoding="utf-8", newline="") as f:
         docs = {d["id"]: d for d in csv.DictReader(f)}

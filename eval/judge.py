@@ -4,7 +4,8 @@
     python eval/judge.py --run baseline-dev --sample     only the ones in eval/hand_scores.csv
 
 Writes runs/judge-<run>.<rubric hash>.jsonl, so a changed rubric starts a new log and the old one's cost still counts.
-Passage text comes from the eval database. A baseline run isn't judged until every hand mark is in.
+Passage text comes from the eval database, and an answer whose quote was cut comes in full from runs/full/. A baseline run
+isn't judged until all the author's marks are in.
 """
 import argparse
 import hashlib
@@ -94,8 +95,9 @@ def marks(q: dict, v: Verdict) -> dict:
             "grounded": all(c.supported for c in v.claims), "refused": v.refused}
 
 
-def judge(client, prices, q: dict, answer: str, passages: list[tuple[int, str]]) -> dict:
-    """One row for the log. Asks again once if the reply doesn't fit; `spent` on BadVerdict holds the cost of both."""
+def judge(client, prices, q: dict, answer: str, passages: list[tuple[int, str]], given: list[str]) -> dict:
+    """One row for the log. `given` is every passage the app had, cited or not: the row can't quote any of them at length.
+    Asks again once if the reply doesn't fit; `spent` on BadVerdict holds the cost of both."""
     spent = {"tokens_in": 0, "tokens_cached": 0, "tokens_written": 0, "tokens_out": 0, "cost_usd": 0.0}
     start = time.perf_counter()
     for _ in range(2):
@@ -120,16 +122,22 @@ def judge(client, prices, q: dict, answer: str, passages: list[tuple[int, str]])
         error.spent = spent
         raise error
 
-    def reason(text):
-        copied = runlog.copied_words(text, [body for _, body in passages])
-        return text if copied <= runlog.MAX_QUOTE_WORDS else "(left out: it quotes the passage)"
+    longest = 0
 
-    return {"kind": "verdict", "id": q["id"], **marks(q, v),
-            "must_state": [{"stated": p.stated, "reason": reason(p.reason)} for p in v.must_state],
-            "must_not_state": [{"stated": p.stated, "reason": reason(p.reason)} for p in v.must_not_state],
-            "refused_reason": reason(v.refused_reason), "claims": len(v.claims),
-            "unsupported": [{"claim": reason(c.claim), "reason": reason(c.reason)} for c in v.claims if not c.supported],
-            "ms": round((time.perf_counter() - start) * 1000), **spent}
+    def reason(text):
+        nonlocal longest
+        copied = runlog.copied_words(text, given)
+        if copied > runlog.MAX_QUOTE_WORDS:
+            return "(left out: it quotes the passage)"
+        longest = max(longest, copied)
+        return text
+
+    row = {"kind": "verdict", "id": q["id"], **marks(q, v),
+           "must_state": [{"stated": p.stated, "reason": reason(p.reason)} for p in v.must_state],
+           "must_not_state": [{"stated": p.stated, "reason": reason(p.reason)} for p in v.must_not_state],
+           "refused_reason": reason(v.refused_reason), "claims": len(v.claims),
+           "unsupported": [{"claim": reason(c.claim), "reason": reason(c.reason)} for c in v.claims if not c.supported]}
+    return {**row, "copied_words": longest, "ms": round((time.perf_counter() - start) * 1000), **spent}
 
 
 def main(argv=None) -> int:
@@ -149,7 +157,7 @@ def main(argv=None) -> int:
         raise SystemExit(f"REFUSED: {args.run} isn't finished")
     hand = score.hand_marks()
     if args.run.startswith("baseline") and (not hand or None in [m for r in hand for m in (r["correct"], r["grounded"])]):
-        raise SystemExit("REFUSED: eval/hand_scores.csv isn't filled in, and the hand marks come before the judge")
+        raise SystemExit("REFUSED: eval/hand_scores.csv isn't filled in, and the author's marks come before the judge")
 
     questions = {q["id"]: q for name in cq.FILES for q in cq.load(cq.EVAL / name)}
     header = {"kind": "judge", "run": args.run, "run_sha": runlog.file_sha(path), "model": MODEL, "effort": EFFORT,
@@ -170,7 +178,8 @@ def main(argv=None) -> int:
     stop = CreditStop()
     client = stop.wrap(openai.OpenAI(timeout=120, max_retries=3))
     engine = create_engine(url)
-    jobs = [(questions[r["id"]], r["answer"], runlog.cited_passages(r, engine)) for r in rows]
+    jobs = [(questions[r["id"]], runlog.full_answer(args.run, r), runlog.cited_passages(r, engine),
+             list(runlog.passage_texts(r, engine).values())) for r in rows]
     engine.dispose()
 
     failed = None
