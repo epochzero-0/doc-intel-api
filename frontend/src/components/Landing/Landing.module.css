@@ -31,6 +31,8 @@
   margin-inline: auto;
 }
 .top {
+  position: relative;
+  z-index: 80; /* .stage starts under it */
   display: flex;
   align-items: center;
   justify-content: space-between;
