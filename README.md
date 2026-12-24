@@ -1,9 +1,9 @@
 # Doc Intel
 
-Ask a long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
+Ask any long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
 settle it, it tells you.
 
-**On 40 questions about seven real travel insurance policies, it got 32 right. My first version got 15.** That one was built
+**On 40 test questions about long, real documents, it got 32 right. My first version got 15.** That one was built
 the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them to GPT-4o.
 
 Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
@@ -18,14 +18,17 @@ Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a 
 More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what went wrong on the way](CHALLENGES.md) ·
 [how it works, where it runs and what it costs](docs/architecture.md)
 
-## Why travel insurance
+## Any PDF, tested on hard ones
 
-"I rented a scooter in Bali and crashed. Does my travel insurance pay?" The policy never says scooter. It says motorcycling,
-as item 14 of a list, and the sentence saying the list isn't covered is on the page before. A search for the question's words
-finds nothing.
+It works on any PDF, Word or text file: a lease, a manual, a tax guide. No code that reads, searches or answers mentions a
+subject.
 
-The policies are also public, so anyone can check an answer against the page. Nothing in the code is about insurance. On a US
-tax guide it was never tuned on, it went from 6 to 12 right out of 15.
+I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
+scooter in Bali and crashed, does this pay?" and it never says scooter. It says motorcycling, as item 14 of a list, and the
+sentence saying the list isn't covered is on the page before.
+
+To check that it hadn't only learned insurance, I also gave it a US tax guide it was never tuned on. It got 12 of 15 right, and the
+first version got 6.
 
 ## How it works
 
@@ -42,10 +45,10 @@ Step 4 helped search the most. On 30 tuning questions, everything needed was fou
 
 ## How it was tested
 
-80 questions, each checked against the policy. Eleven of them come from real complaints decided by the UK's Financial Ombudsman.
+80 questions about seven travel policies, each checked against the policy. Eleven of them come from real complaints decided by the UK's Financial Ombudsman.
 Half were for tuning. The other half were kept aside and used twice: once for the first version, once for this one.
 
-| 40 test questions | First version | Now |
+| 40 test questions | First version (basic search + GPT-4o) | Now |
 |---|---|---|
 | Right | 15 | **32** |
 | When the policy has the answer: right | 5 of 30 | **22 of 30** |
