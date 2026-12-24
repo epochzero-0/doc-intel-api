@@ -15,6 +15,7 @@ from score import names, of
 
 RESULTS = ROOT / "RESULTS.md"
 BUDGET_USD = 5.00
+ALSO_AGAINST = {"combined-dev": "answers-luna-dev"}  # besides the first run and the one before: the same answers, old search
 SPLITS = {"test": "Test questions", "dev": "Dev questions, used for tuning", "other": "The tax guide"}
 
 
@@ -35,7 +36,8 @@ def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> 
 
     first, *later = runs
     for i, (log, verdicts) in enumerate(later):
-        for before, before_verdicts in unique(first, runs[i]):
+        asked_for = [r for r in runs if r[0].header["name"] == ALSO_AGAINST.get(log.header["name"])]
+        for before, before_verdicts in unique(first, runs[i]) + asked_for:
             row = [log.header["name"], before.header["name"]]
             for a, b in ((correct(before_verdicts), correct(verdicts)), (recall(before), recall(log))):
                 row += [names(ids) for ids in score.changes(a, b)] if a and b else ["–", "–"]
