@@ -75,7 +75,8 @@ def check_row(row, docs, splits, pages_of=pages):
     if row["type"] == "two-place" and len(row["gold"]) < 2:
         errors.append("a two-place row needs two gold entries")
     text = pages_of(row["doc"])
-    for gold in row["gold"]:
+    # A gold entry's "or" lists other places that say the same thing: finding any one of them is enough.
+    for gold in [g for entry in row["gold"] for g in (entry, *entry.get("or", []))]:
         if not gold["terms"]:
             errors.append(f"p. {gold['page']}: no terms")
         if not 1 <= gold["page"] <= len(text):

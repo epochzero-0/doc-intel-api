@@ -39,6 +39,7 @@ def test_term_found_across_a_line_break():
     [{"page": 3, "terms": ["14. Motorcycling"]}],
     [{"page": 2, "terms": ["$5"]}],
     [{"page": 2, "terms": []}],
+    [{"page": 2, "terms": ["14. Motorcycling"], "or": [{"page": 1, "terms": ["Motorcycling"]}]}],
     [],
 ])
 def test_wrong_gold_is_an_error(gold):
