@@ -1,0 +1,13 @@
+run,id,cause
+baseline-tax,t01,"refused, though the passage with the rule was among the five"
+baseline-tax,t02,"refused, though the passage with the rule was among the five"
+baseline-tax,t03,"refused, though the passage with the rule was among the five"
+baseline-tax,t05,"refused, though the passage with the rule was among the five"
+baseline-tax,t04,refused; the passage on receipts under $75 wasn't found
+baseline-tax,t07,refused; the table of depreciation limits wasn't found
+baseline-tax,t08,refused; the table of lease thresholds wasn't found
+baseline-tax,t09,"gives $25, but not that it is the limit for each person in a tax year; that passage wasn't found"
+baseline-tax,t11,"refused, though the ports-of-call rule was among the five; the passage with the $2,000 limit wasn't found"
+final-tax,t05,"says yes where the rule says no. The passage was found, 3rd of 7, and the model read it the wrong way round. The most serious of the three: a confident wrong answer"
+final-tax,t07,"refused. The parser read this table down its columns, so its years are separated from its amounts, and the search didn't find it"
+final-tax,t08,"says over the threshold, then that the 2023 threshold isn't shown. The table was found, but the parser had lost its 2023 label. The `refused` flag says answered"

@@ -298,3 +298,14 @@ def test_the_final_marks_are_reported_once_they_are_all_in(results):
     score.HAND_FINAL.write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,0,\n", encoding="utf-8")
     text = report.render()
     assert "match on **0 of 1**: correct on 1, grounded on 0" in text and "weren't fully blind" in text
+
+
+def test_every_wrong_tax_answer_needs_a_cause(results):
+    log = runlog.Log(results / "runs" / "x-tax.jsonl", {"kind": "run", "name": "x-tax"}, [])
+    verdicts = {"t01": {"correct": False}, "t02": {"correct": True}}
+    causes = results / "runs" / "causes.csv"
+    causes.write_text("run,id,cause\nx-tax,t01,the table was cut\n", encoding="utf-8")
+    assert "| x-tax | t01 | the table was cut |" in report.tax_section([(log, verdicts)])
+    causes.write_text("run,id,cause\nx-tax,t02,no\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        report.tax_section([(log, verdicts)])

@@ -84,6 +84,48 @@ Correct by type of question:
 | final-dev-2 | baseline-dev | 19 (q001, q003, q011, q013, q015, q017, q021, q023, q029, q033, q041, q043, q045, q053, q055, q061, q063, q065, q067) | 0 | 13 (q001, q007, q015, q017, q023, q027, q041, q043, q053, q055, q061, q065, q073) | 0 |
 | final-dev-2 | final-dev | 4 (q017, q023, q033, q063) | 1 (q071) | 3 (q023, q043, q073) | 1 (q013) |
 
+## The tax guide
+
+| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-tax | 6 of 15 | 13 of 15 | 0 of 4 | 8 of 11 | 5 of 11 | – |
+| final-tax | 12 of 15 | 11 of 15 | 0 of 4 | 2 of 11 | 8 of 11 | 10 of 11 |
+
+Correct by type of question:
+
+| Run | exclusion | condition | table | two-place | refuse |
+| --- | --- | --- | --- | --- | --- |
+| baseline-tax | 0 of 3 | 1 of 3 | 0 of 2 | 1 of 3 | 4 of 4 |
+| final-tax | 3 of 3 | 2 of 3 | 0 of 2 | 3 of 3 | 4 of 4 |
+
+| Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-tax | 1,500 | 1,777 | 3.05 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
+| final-tax | 4,492 | 5,884 | 1.07 | `gpt-6-luna`, `text-embedding-3-small` | `1f48920` | `eb3d270498d9` |
+
+| Run | Against | Correct: fixed | Correct: broken | Recall@5: fixed | Recall@5: broken |
+| --- | --- | --- | --- | --- | --- |
+| final-tax | baseline-tax | 6 (t01, t02, t03, t04, t09, t11) | 0 | 3 (t04, t09, t11) | 0 |
+
+15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app was changed for this document or after seeing these scores. "Wrong answers given" counts only the 4, so a wrong answer to one of the 11 shows under Correct alone.
+
+Why each wrong answer was wrong, written by hand after reading it:
+
+| Run | Question | Cause |
+| --- | --- | --- |
+| baseline-tax | t01 | refused, though the passage with the rule was among the five |
+| baseline-tax | t02 | refused, though the passage with the rule was among the five |
+| baseline-tax | t03 | refused, though the passage with the rule was among the five |
+| baseline-tax | t04 | refused; the passage on receipts under $75 wasn't found |
+| baseline-tax | t05 | refused, though the passage with the rule was among the five |
+| baseline-tax | t07 | refused; the table of depreciation limits wasn't found |
+| baseline-tax | t08 | refused; the table of lease thresholds wasn't found |
+| baseline-tax | t09 | gives $25, but not that it is the limit for each person in a tax year; that passage wasn't found |
+| baseline-tax | t11 | refused, though the ports-of-call rule was among the five; the passage with the $2,000 limit wasn't found |
+| final-tax | t05 | says yes where the rule says no. The passage was found, 3rd of 7, and the model read it the wrong way round. The most serious of the three: a confident wrong answer |
+| final-tax | t07 | refused. The parser read this table down its columns, so its years are separated from its amounts, and the search didn't find it |
+| final-tax | t08 | says over the threshold, then that the 2023 threshold isn't shown. The table was found, but the parser had lost its 2023 label. The `refused` flag says answered |
+
 ## Ways to split the documents
 
 Compared on the dev questions the documents answer, by recall@5 alone, with no answers written. The app uses 1,100 characters, with the document's title left off.
@@ -164,6 +206,7 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | combined-dev | 2 of 10 | 2 of 10 | 1 of 40 |
 | final-dev | 0 of 10 | 1 of 10 | 6 of 40 |
 | final-dev-2 | 0 of 10 | 2 of 10 | 7 of 40 |
+| final-tax | 0 of 4 | 0 of 4 | 1 of 15 |
 
 ## Spent on OpenAI
 
@@ -173,20 +216,24 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | `answers-luna-dev.jsonl` | 0.0137 |
 | `answers-terra-dev.jsonl` | 0.1026 |
 | `baseline-dev.jsonl` | 0.1233 |
+| `baseline-tax.jsonl` | 0.0473 |
 | `baseline-test.jsonl` | 0.1175 |
 | `combined-dev.jsonl` | 0.0370 |
 | `final-dev-2.jsonl` | 0.0315 |
 | `final-dev.jsonl` | 0.0351 |
+| `final-tax.jsonl` | 0.0175 |
 | `judge-answers-4o-dev.4e55ca5b.jsonl` | 0.2286 |
 | `judge-answers-luna-dev.4e55ca5b.jsonl` | 0.2762 |
 | `judge-answers-terra-dev.4e55ca5b.jsonl` | 0.2537 |
 | `judge-baseline-dev.4e55ca5b.jsonl` | 0.1541 |
 | `judge-baseline-dev.a1f1dac0.jsonl` | 0.0617 |
+| `judge-baseline-tax.4e55ca5b.jsonl` | 0.0591 |
 | `judge-baseline-test.4e55ca5b.jsonl` | 0.1449 |
 | `judge-baseline-test.a1f1dac0.jsonl` | 0.0326 |
 | `judge-combined-dev.4e55ca5b.jsonl` | 0.3149 |
 | `judge-final-dev-2.4e55ca5b.jsonl` | 0.2634 |
 | `judge-final-dev.4e55ca5b.jsonl` | 0.2654 |
+| `judge-final-tax.4e55ca5b.jsonl` | 0.0985 |
 | `judge-search-final-dev.4e55ca5b.jsonl` | 0.1653 |
 | `judge-sections-dev.4e55ca5b.jsonl` | 0.1616 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
@@ -220,4 +267,4 @@ The API's `refused` can be false on a reply whose text says the document doesn't
 | `wait-dev.jsonl` | 0.0587 |
 | `wait-final-dev.jsonl` | 0.0206 |
 | Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
-| **All runs and the estimates** | **4.1803** of 5.00 |
+| **All runs and the estimates** | **4.4027** of 5.00 |

@@ -1,4 +1,5 @@
-"""Write RESULTS.md from runs/. Only the estimates in runs/unlogged.csv are typed by hand.
+"""Write RESULTS.md from runs/. Only runs/unlogged.csv (estimates) and runs/causes.csv (why an
+answer was wrong) are typed by hand.
 
     python eval/report.py             write it
     python eval/report.py --verify    recompute it; exit 1 if RESULTS.md says anything else
@@ -200,6 +201,26 @@ def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
                     for rubric, m in tried])]
 
 
+def tax_section(runs: list[tuple[Log, dict]]) -> list[str]:
+    """What the tables can't say about the split "other": why each wrong answer was wrong."""
+    path = runlog.RUNS / "causes.csv"
+    if not runs or not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        causes = {(r["run"], r["id"]): r["cause"] for r in csv.DictReader(f)}
+    rows = []
+    for log, verdicts in runs:
+        name = log.header["name"]
+        wrong = sorted(i for i, v in verdicts.items() if not v["correct"])
+        if set(wrong) != {i for run, i in causes if run == name}:
+            raise SystemExit(f"runs/causes.csv doesn't name the wrong answers of {name}: {', '.join(wrong)}")
+        rows += [[name, i, causes[name, i]] for i in wrong]
+    return ["", "15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app "
+            "was changed for this document or after seeing these scores. \"Wrong answers given\" counts only the 4, so a wrong "
+            "answer to one of the 11 shows under Correct alone.", "",
+            "Why each wrong answer was wrong, written by hand after reading it:", "", *table(["Run", "Question", "Cause"], rows)]
+
+
 def unlogged() -> list[dict]:
     """Spending no log holds, as {what, usd}: estimates."""
     path = runlog.RUNS / "unlogged.csv"
@@ -232,6 +253,8 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
+            if split == "other":
+                lines += tax_section(chosen)
     lines += reading_section(logs) + searching_section(logs) + judge_section() + final_judge_section()
     lines += flag_section([(log, score.judged(log.header["name"])) for log in runs], questions)
 
