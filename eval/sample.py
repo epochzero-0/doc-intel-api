@@ -30,8 +30,9 @@ is optional.
   condition left out is `0`. If the document doesn't answer the question, `1` means the answer says so; giving the
   related rule first is fine.
 - **grounded:** the passages under the answer back up everything it says about the document. Check each sentence against
-  the numbers it cites. An answer that cites nothing but makes a claim is `0`; one that makes no claim is `1`. Saying
-  that something isn't in the document is not a claim.
+  the numbers it cites. A list item doesn't back up "this is excluded" if the passage doesn't show what the list is of.
+  An answer that cites nothing but makes a claim is `0`; one that makes no claim is `1`. Saying that something isn't in
+  the document is not a claim.
 """
 
 
