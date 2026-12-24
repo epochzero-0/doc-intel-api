@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models, schemas, auth, demo
 from app.chat import answer_question
-from app.dependencies import get_current_user 
+from app.dependencies import get_current_user
+from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
 import logging
 import os
@@ -253,7 +254,10 @@ def chat_with_docs(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    return answer_question(db, search_data.query, user_id=current_user.id, doc_id=search_data.document_id)
+    # numbers only: the question's text is never stored for a signed-in user
+    with log_request(db, route="chat", document_id=search_data.document_id) as entry:
+        entry.result = answer_question(db, search_data.query, user_id=current_user.id, doc_id=search_data.document_id)
+    return entry.result
 
 
 app.include_router(demo.router)

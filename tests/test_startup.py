@@ -19,7 +19,7 @@ def test_a_database_from_before_the_new_columns_is_upgraded_and_still_answers(cl
     r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
     assert "pineapple" in r.json()["answer"]
     with engine.begin() as conn:
-        assert conn.execute(text("SELECT count(*) FROM requests")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM requests")).scalar() == 1  # the question just asked
 
 
 def test_workers_starting_together_on_an_empty_database_all_start():
