@@ -4,7 +4,6 @@ import json
 import random
 import threading
 import time
-from datetime import datetime
 
 import httpx
 import pytest
@@ -35,10 +34,11 @@ def vector(words: str) -> list[float]:
 def vectors(no_openai, monkeypatch):
     for module in (main, chat, mcp_server):
         monkeypatch.setattr(module, "get_embedding", vector)
+    monkeypatch.setattr(main, "get_embeddings", lambda texts: [vector(words) for words in texts])
 
 
 class Server:
-    """One for the whole file: the library's session manager runs once per process."""
+    """One for the whole file: starting it takes a second."""
 
     def __init__(self):
         with engine.begin() as conn:
@@ -137,7 +137,9 @@ def test_a_search_returns_the_passages_the_apps_own_answer_is_written_from(
 
 def test_questions_find_different_passages(client, demo_headers, search):  # noqa: F811
     """Otherwise the test above would pass on any fixed order."""
-    add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    doc_id = add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    with SessionLocal() as db:
+        assert db.query(Chunk).filter(Chunk.document_id == doc_id).count() >= 8  # more than a search returns
     assert search(question="a").structured_content != search(question="b").structured_content
 
 
