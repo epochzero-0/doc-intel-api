@@ -5,12 +5,14 @@ settle it, it tells you.
 
 **Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.**
 
-- **The first version** worked the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them
-  to GPT-4o.
-- **This one** keeps a rule together with its heading and page. It searches in the document's words as well as yours, so
-  "scooter" finds "motorcycling". Then it checks each rule against your question before it answers.
-
-Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
+| | First version | Now |
+|---|---|---|
+| Reading the PDF | Cuts it into equal pieces, even in the middle of a rule | Keeps a rule together with its heading, its list and its page |
+| Searching | By meaning, using only your words | By meaning and by keyword, and in the document's words too: "scooter" finds "motorcycling" |
+| Answering | GPT-4o reads the closest pieces and answers | A smaller model checks each rule against your question, then answers |
+| **Right, out of 40** | 15 | **32** |
+| Cost of 1,000 questions | US$2.94 | US$0.92 |
+| Typical wait | 1.4 seconds | 4.8 seconds |
 
 **[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
 [see the results](https://doc-intel-api.vercel.app/stats) · [use it from Claude or another AI assistant](#use-it-from-your-ai-assistant)
