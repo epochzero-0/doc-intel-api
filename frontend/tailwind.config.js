@@ -5,6 +5,7 @@
 const colors = {
   transparent: 'transparent',
   current: 'currentColor',
+  white: '#FFFFFF', // a document's page on the landing page
   paper: '#FAFAF8', // page background
   surface: '#F1F1EE', // selected rows, quiet fills
   'surface-2': '#ECECE8', // pressed toggles, the user's question

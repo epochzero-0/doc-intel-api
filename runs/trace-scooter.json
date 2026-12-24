@@ -1,0 +1,20 @@
+{
+  "question": "I rented a scooter in Bali and crashed. Does my travel insurance pay?",
+  "document": "singtel",
+  "reworded": [
+    "Rental vehicle accident coverage, motor scooter hire, collision damage",
+    "Motorcycle or scooter exclusion, rental vehicle accident, coverage limitation",
+    "Helmet requirement, licensed rider, scooter crash insurance condition"
+  ],
+  "passages": 73,
+  "place_by_meaning": 15,
+  "place_by_keywords": [
+    null,
+    9,
+    4,
+    null
+  ],
+  "read": 30,
+  "place_merged": 14,
+  "place_sorted": 1
+}
