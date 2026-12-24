@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from pgvector.sqlalchemy import Vector
 from app import models
-from app.processing.embedder import client
+from app.openai_client import chat
 
 def find_relevant_chunks(db: Session, query_vector: list, user_id: int, doc_id: int = None, limit: int = 3):
     query = db.query(models.Chunk).join(models.Document).filter(
@@ -67,9 +67,9 @@ def generate_answer(query: str, relevant_chunks: list):
     Question: {query}
     Answer:"""
 
-    response = client.chat.completions.create(
+    return chat(
+        [{"role": "user", "content": prompt}],
+        step="answer",
         model="gpt-4o",
-        messages=[{"role": "user", "content": prompt}],
         temperature=0
     )
-    return response.choices[0].message.content

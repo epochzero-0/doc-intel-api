@@ -1,10 +1,4 @@
-import os
-from openai import OpenAI
-from dotenv import load_dotenv
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+from app.openai_client import embed
 
 def chunk_text(text: str, chunk_size: int = 800, overlap: int = 100):
     """
@@ -21,9 +15,5 @@ def get_embedding(text: str):
     """
     # replace newlines which can sometimes mess with embeddings
     text = text.replace("\n", " ")
-    
-    response = client.embeddings.create(
-        input=[text],
-        model="text-embedding-3-small"
-    )
-    return response.data[0].embedding
+
+    return embed([text])[0]
