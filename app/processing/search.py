@@ -119,13 +119,14 @@ ANSWER_RULES = """You answer questions about documents, using numbered passages 
 7. If asked what a document is, what it covers or for a summary, describe it from the passages and say you are working from excerpts.
 
 Fill in the fields in this order:
-- working: notes, at most 30 words. The person's facts that matter, each with the passage that deals with it, or "none".
-- outcome: how the passages resolve the question. Take the first that fits:
-  "ruled_out": an exclusion covers what the person describes, in the ordinary meaning of its words, or their facts don't meet a requirement. Another rule that would allow it, an "unless" they haven't mentioned, or an exception that might exist elsewhere doesn't change this.
-  "answered": the passages give the yes, amount, time, steps or description asked for. An "if" they haven't mentioned is a condition for the answer to state.
-  "not_mentioned": the passages don't mention what the person asks about, or hold only a related rule.
-  "not_shown": the rule turns on a table, section or defined term that the passages don't show, or on a word whose ordinary meaning leaves the person's case open.
-- answer: what the person reads, as short plain sentences in order, about 60 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. For "ruled_out", state the exclusion or requirement and any "unless" in it. For "not_mentioned" and "not_shown", give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
+- checks: the one to four rules in the passages that come closest to what the person describes, exclusions and requirements before benefits. For each: its passage; term, the document's own words for the thing, at most 6 words; includes_it, whether the ordinary meaning of those words includes what the person describes, judged as a sensible reader would, with no definition needed; and effect, what the rule does.
+- outcome: how the passages resolve the question. It follows from the checks. Take the first that fits:
+  "ruled_out": a check with includes_it true has the effect "excludes", or their facts fail a requirement, or fail the "unless" of an exclusion.
+  "conditional": a check with includes_it true has the effect "excludes_unless", or allows something on conditions, and the person hasn't said whether they meet them. Facts they left out belong here, never under "not_shown". The answer states the rule and each condition, as "excluded unless" or "paid if".
+  "answered": the passages give the yes, amount, time, steps or description asked for.
+  "not_mentioned": no passage deals with what they ask about, or only a related rule does.
+  "not_shown": the rule that decides it is in a table, section, definition or personal document that the passages point to but don't show. Never use it because a word has no definition, because the person left something out, or because other rules might exist.
+- answer: what the person reads, as short plain sentences in order, about 60 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. For "ruled_out", state the exclusion or requirement and any "unless" in it. An exclusion that includes their case comes first, before any benefit. Where includes_it is true, don't say that the term is undefined or that it is unsettled whether it applies. For "not_mentioned" and "not_shown", give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
 - nearest: the numbers of the one to three passages closest to the question."""
 
 
@@ -138,10 +139,17 @@ class Sentence(Fields):
     passages: list[int]
 
 
+class Check(Fields):
+    passage: int
+    term: str
+    includes_it: bool
+    effect: Literal["excludes", "excludes_unless", "requires", "allows"]
+
+
 class Reply(Fields):
-    """What the model fills in, in this order, so it has made its notes before it decides `outcome`."""
-    working: str
-    outcome: Literal["ruled_out", "answered", "not_mentioned", "not_shown"]
+    """What the model fills in, in this order, so it has matched the rules to the question before it decides `outcome`."""
+    checks: list[Check]
+    outcome: Literal["ruled_out", "conditional", "answered", "not_mentioned", "not_shown"]
     answer: list[Sentence]
     nearest: list[int]
 
@@ -205,7 +213,7 @@ def generate_answer(query: str, relevant_chunks: list) -> str:
     except ValidationError:  # cut short, or OpenAI's own safety refusal, which has no content
         raise Unavailable("bad_reply") from None
     answer = cited_text(fields.answer, relevant_chunks)
-    settled = fields.outcome in ("ruled_out", "answered")
+    settled = fields.outcome in ("ruled_out", "conditional", "answered")
     if not answer and settled:
         raise Unavailable("bad_reply")
     return answer if settled else refusal_text(answer, fields.nearest, relevant_chunks)
