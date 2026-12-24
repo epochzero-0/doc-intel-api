@@ -94,8 +94,8 @@ answers the scooter question with a page.
 
 ### A new server
 
-On a server with no account at all, run `seed_demo.py --register` in place of steps 3 and 6, then set `DEMO_USER_EMAIL`
-and restart the container.
+On a server with no account at all, do step 3, then step 4 and restart the container, then step 6. Until the server knows
+`DEMO_USER_EMAIL`, the account gets 3 uploads a day like any other, and there are seven policies.
 
 ## Later deploys
 
