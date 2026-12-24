@@ -25,7 +25,7 @@ function announcement(turn: DemoTurn | undefined) {
 }
 
 export default function Demo() {
-  const { policies, turns, current, ask,retry, remaining, isWorking } = useDemo()
+  const { policies, turns, current, ask, retry, remaining, isWorking } = useDemo()
   const [policyId, setPolicyId] = useState('')
   const [question, setQuestion] = useState('')
   const resultsRef = useRef<HTMLElement>(null)
@@ -60,9 +60,14 @@ export default function Demo() {
     <div className="min-h-screen">
       <header className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
-        <ButtonLink to="/register" variant="quiet" size="sm">
-          Use your own PDF
-        </ButtonLink>
+        <nav className="flex items-center" aria-label="Main">
+          <ButtonLink to="/stats" variant="quiet" size="sm">
+            Stats
+          </ButtonLink>
+          <ButtonLink to="/register" variant="quiet" size="sm">
+            Use your own PDF
+          </ButtonLink>
+        </nav>
       </header>
 
       <p role="note" className="sticky top-0 z-10 border-y border-line bg-surface px-4 py-2 text-center text-sm">
