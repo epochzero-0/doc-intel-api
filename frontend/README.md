@@ -85,7 +85,7 @@ src/
 │   ├── Demo/             # A demo question with its answer, sources and thumbs
 │   ├── Layout/           # Sidebar (library), AuthLayout
 │   ├── Passages/         # Highlighted (query terms in a passage)
-│   ├── Stats/            # Spread (one dot per test question), number formats
+│   ├── Stats/            # Dots (the 40 test questions, moved by each view), number formats
 │   ├── Upload/
 │   ├── ui/               # Button, Field, Logo, StatusPill, Working
 │   └── RetrievalInspector.tsx   # Passages panel
