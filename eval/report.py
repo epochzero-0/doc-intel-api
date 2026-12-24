@@ -1,9 +1,10 @@
-"""Write RESULTS.md from runs/. Nothing in it is typed by hand.
+"""Write RESULTS.md from runs/. Only the estimates in runs/unlogged.csv are typed by hand.
 
     python eval/report.py             write it
     python eval/report.py --verify    recompute it; exit 1 if RESULTS.md says anything else
 """
 import argparse
+import csv
 import difflib
 import sys
 
@@ -159,6 +160,15 @@ def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
                     for rubric, m in tried])]
 
 
+def unlogged() -> list[dict]:
+    """Spending no log holds, as {what, usd}: estimates."""
+    path = runlog.RUNS / "unlogged.csv"
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
 def render() -> str:
     logs = [Log.read(p) for p in sorted(runlog.RUNS.glob("*.jsonl"))]
     runs = [log for log in logs if log.header["kind"] == "run" and log.header["finished"]
@@ -184,10 +194,13 @@ def render() -> str:
             lines += split_section(title, chosen, questions)
     lines += reading_section(logs) + searching_section(logs) + judge_section()
 
-    total = sum(log.cost() for log in logs)
+    estimates = unlogged()
+    total = sum(log.cost() for log in logs) + sum(float(r["usd"]) for r in estimates)
+    label = "**All runs and the estimates**" if estimates else "**All runs**"
     lines += ["", "## Spent on OpenAI", "",
               *table(["What", "US$"], [*([f"`{log.path.name}`", f"{log.cost():.4f}"] for log in logs),
-                                       ["**All runs**", f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
+                                       *([r["what"], f"about {float(r['usd']):.2f}, estimate"] for r in estimates),
+                                       [label, f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
     return "\n".join(lines) + "\n"
 
 

@@ -165,6 +165,10 @@ Answers where they differ: 2 (q053, q071).
 | `trial-prompt5-luna-low.jsonl` | 0.0166 |
 | `trial-prompt5-luna-none.jsonl` | 0.0131 |
 | `trial-prompt5-terra-none.jsonl` | 0.0391 |
+| `trial-prompt6.jsonl` | 0.0133 |
+| `trial-prompt7-all.jsonl` | 0.0381 |
+| `trial-prompt7.jsonl` | 0.0143 |
 | `trial-search-1.jsonl` | 0.0696 |
 | `trial-search-2.jsonl` | 0.0375 |
-| **All runs** | **3.2200** of 5.00 |
+| Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
+| **All runs and the estimates** | **3.4257** of 5.00 |
