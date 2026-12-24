@@ -34,6 +34,7 @@ PDFS = cq.PDFS
 CORPUS = ROOT / "data" / "corpus.csv"
 QUESTIONS = cq.EVAL
 TOP = 5
+SEARCHING = {"search.py", "fulltext.py", "small_model.py"}  # in app/processing/, but no part of reading a document
 SAME = ("commit", "dirty", "split", "code_hash", "questions", "ids")
 
 
@@ -108,7 +109,10 @@ class AppCopy:
             embedder.client = search.client = self._recording(stop.wrap(embedder.client))
 
         main.startup_event()  # the app's own table setup
-        loader = code_hash(app_dir) + inspect.getsource(main.process_document_task)
+        # A change to searching alone doesn't change the passages, so the documents aren't read in again.
+        reading = [p.read_text(encoding="utf-8") for p in sorted((app_dir / "app" / "processing").glob("*.py"))
+                   if p.name not in SEARCHING]
+        loader = "\0".join(reading) + inspect.getsource(main.process_document_task)
         self.load_key = hashlib.sha256(loader.encode()).hexdigest()[:12]
         with main.SessionLocal() as db:
             email = "eval@example.invalid"

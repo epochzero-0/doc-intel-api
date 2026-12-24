@@ -1,0 +1,153 @@
+"""Rewording and re-ranking, with a stand-in for the OpenAI client."""
+import json
+import time
+from types import SimpleNamespace
+
+import httpx
+import openai
+import pytest
+
+from app import openai_client
+from app.openai_client import Unavailable, record_calls, time_limit
+from app.processing import small_model
+from app.processing.search import Steps, select_context
+from app.processing.small_model import MAX_WORDINGS, attempt, rerank, reword
+from tests.test_search import FILLER, QUESTION, add_document, add_user, db, first_version, picked, vector  # noqa: F401
+
+ALL = Steps(fill=True, keyword=True, reword=True, rerank=True)
+REQUEST = httpx.Request("POST", "http://openai.invalid")
+
+
+def status(kind, code, name):
+    return kind("no", response=httpx.Response(code, request=REQUEST), body={"code": name, "type": name})
+
+
+OUT_OF_CREDITS = status(openai.RateLimitError, 429, "insufficient_quota")
+BAD_KEY = status(openai.AuthenticationError, 401, "invalid_api_key")
+SERVER_ERROR = status(openai.InternalServerError, 500, None)
+BAD_REQUEST = status(openai.BadRequestError, 400, "unsupported_parameter")
+TIMEOUT = openai.APITimeoutError(REQUEST)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    """fake.searches, fake.passages and fake.embedding are what each step gets back: a value, or an error to raise."""
+    fake = SimpleNamespace(searches=["formal words"], passages=[1], embedding=vector(1), sent=[])
+
+    def give(value):
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    def complete(**kw):
+        fake.sent.append(kw)
+        name = kw["response_format"]["json_schema"]["name"]
+        value = give(getattr(fake, name))
+        content = value if isinstance(value, str) else json.dumps({name: value})
+        return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+                               choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    def embeddings(**kw):
+        fake.sent.append(kw)
+        return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=10),
+                               data=[SimpleNamespace(embedding=give(fake.embedding)) for _ in kw["input"]])
+
+    monkeypatch.setattr(openai_client, "client", SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=complete)),
+        embeddings=SimpleNamespace(create=embeddings)))
+    monkeypatch.setattr(openai_client, "RETRY_WAIT_S", 0)
+    return fake
+
+
+def test_a_rewording_finds_what_the_question_does_not(db, fake):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER + ["Motorcycling."], distances=[1, 2, 3, 4, 5, 6, 7, 8, 100])
+    steps = Steps(keyword=True, reword=True)
+    fake.searches = ["motorcycling"]
+    fake.embedding = vector(100)
+    assert 8 in dict(picked(select_context(db, QUESTION, user, doc, "scooter?", steps)))
+    fake.searches = []
+    assert 8 not in dict(picked(select_context(db, QUESTION, user, doc, "scooter?", steps)))
+
+
+def test_rewordings_are_cleaned_and_capped(fake):
+    fake.searches = ["q", " a  b ", "a b", "", "c", "d", "e"]
+    assert reword("q") == ["a b", "c", "d"] and MAX_WORDINGS == 3
+
+
+def test_the_models_order_comes_first_and_the_rest_keep_theirs(fake):
+    fake.passages = [3, 3, 99, 0, -1, 1]
+    assert rerank("q", ["a", "b", "c", "d"]) == [2, 0, 1, 3]
+
+
+@pytest.mark.parametrize("reply", ["", "not json", "[]", "{}", '{"passages": 3}', '{"passages": "12"}', '{"passages": [[1]]}',
+                                   '{"passages": ["2", null, true, 1.5]}', '{"passages": []}', '{"passages": null}'])
+def test_a_malformed_ranking_keeps_the_merged_order(fake, reply):
+    fake.passages = reply
+    assert rerank("q", ["a", "b", "c"]) == [0, 1, 2]
+
+
+@pytest.mark.parametrize("error", [SERVER_ERROR, BAD_REQUEST, TIMEOUT, ValueError("odd")])
+def test_a_failing_step_never_fails_the_question(db, fake, error):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    fake.searches = fake.passages = fake.embedding = error
+    assert picked(select_context(db, QUESTION, user, doc, "zzz", ALL)) == [
+        (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match")]
+    fake.searches = ["zzz too"]  # now only its embedding and the ranking fail
+    assert len(select_context(db, QUESTION, user, doc, "zzz", ALL)) == 5
+
+
+@pytest.mark.parametrize("error", [OUT_OF_CREDITS, BAD_KEY])
+@pytest.mark.parametrize("broken", ["searches", "embedding", "passages"])
+def test_no_credits_or_a_refused_key_does_fail_it(db, fake, error, broken):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    setattr(fake, broken, error)
+    with pytest.raises(Unavailable):
+        select_context(db, QUESTION, user, doc, "zzz", ALL)
+
+
+def test_a_step_stops_at_its_own_limit_and_never_adds_to_the_questions(fake):
+    def slow():
+        with record_calls():
+            openai_client._within(openai_client._time_left(), lambda s: time.sleep(5))
+
+    start = time.monotonic()
+    assert attempt("x", 0.2, slow) is None
+    with time_limit(0.2):
+        assert attempt("x", 30, slow) is None
+        assert openai_client._time_left() < 0.1
+    assert time.monotonic() - start < 2
+
+
+def test_each_call_is_logged_under_its_own_step(db, fake):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    with record_calls() as calls:
+        select_context(db, QUESTION, user, doc, "zzz", ALL)
+    assert [c.step for c in calls] == ["reword", "embed_reworded", "rerank"]
+    assert all(c.cost_usd > 0 for c in calls)
+
+
+def test_every_step_stays_with_the_users_documents(db, fake):  # noqa: F811
+    mine, other = add_user(db), add_user(db, "b@example.com")
+    first = add_document(db, mine, ["umbrella one", "umbrella two"])
+    second = add_document(db, mine, ["umbrella three"])
+    theirs = add_document(db, other, ["umbrella secret"])
+    assert {c.document_id for c, _ in select_context(db, QUESTION, mine, None, "umbrella", ALL)} == {first, second}
+    assert {c.document_id for c, _ in select_context(db, QUESTION, mine, second, "umbrella", ALL)} == {second}
+    assert select_context(db, QUESTION, mine, theirs, "umbrella", ALL) == []
+    assert "secret" not in str(fake.sent)
+
+
+def test_every_step_off_calls_no_model(db, fake):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    assert select_context(db, QUESTION, user, doc, "q", Steps()) == first_version(db, user, doc)
+    assert fake.sent == []
+
+
+def test_the_prompts_name_no_subject():
+    text = (small_model.REWORD + small_model.RERANK).lower()
+    assert not [w for w in ("insur", "polic", "claim", "motorcycl", "luggage", "tax", "travel", "scooter") if w in text]

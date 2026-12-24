@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app import models
 from app.openai_client import chat
 from app.processing.fulltext import keyword_ids
+from app.processing.small_model import embed_wordings, rerank, reword
 
 def find_relevant_chunks(db: Session, query_vector: list, user_id: int, doc_id: int = None, limit: int = 3):
     query = db.query(models.Chunk).join(models.Document).filter(
@@ -34,9 +35,11 @@ def opening_chunks(db: Session, user_id: int, doc_id: int, n: int = OPENING_CHUN
         models.Chunk.chunk_index < n,
     ).order_by(models.Chunk.chunk_index).all()
 
-# Each list is cut at LIST_DEPTH, then a passage scores 1 / (RANK_K + its place) on every list it is on.
+# Each list is cut at LIST_DEPTH, then a passage scores 1 / (RANK_K + its place) on every list it is on. RANK_K is usually
+# 60. At 10, a passage that one wording ranks first isn't lost among those that every wording ranks middling.
 LIST_DEPTH = 50
-RANK_K = 60
+RANK_K = 10
+RERANK_DEPTH = 30  # how many of the merged list the small model reads
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,8 @@ class Steps:
     """What select_context does beyond taking the nearest passages by vector. All off is the first version's search."""
     fill: bool = False  # an opening passage doesn't use up one of the MATCHED_CHUNKS places
     keyword: bool = False  # Postgres full-text search as well
+    reword: bool = False  # search again with the question in a formal document's words
+    rerank: bool = False  # a small model puts the best RERANK_DEPTH in order
 
 
 STEPS = Steps()
@@ -58,21 +63,25 @@ def merge_ranks(rankings: list[list[int]]) -> list[int]:
     return sorted(score, key=score.get, reverse=True)
 
 
-def ranked_chunks(db: Session, query_vector: list, user_id: int, doc_id: int | None, question: str, steps: Steps):
-    """Every passage found, best first."""
-    found = {}
-    rankings = []
-
-    def add(chunks):
+def ranked_chunks(db: Session, query_vector: list, user_id: int, doc_id: int | None, question: str, steps: Steps,
+                  skip: set[int] = frozenset()):
+    """Every passage found but the ones in skip, best first."""
+    wordings = reword(question) if steps.reword else []
+    found, rankings = {}, []
+    for vector in [query_vector, *embed_wordings(wordings)]:
+        chunks = find_relevant_chunks(db, vector, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH)
         found.update((c.id, c) for c in chunks)
         rankings.append([c.id for c in chunks])
-
-    add(find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH))
     if steps.keyword:
-        rankings.append(keyword_ids(db, question, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH))
+        rankings += [keyword_ids(db, words, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH)
+                     for words in [question, *wordings]]
     missing = {i for ranking in rankings for i in ranking} - found.keys()
     found.update((c.id, c) for c in db.query(models.Chunk).filter(models.Chunk.id.in_(missing)))
-    return [found[i] for i in merge_ranks(rankings)]
+    ranked = [found[i] for i in merge_ranks(rankings) if i not in skip]
+    if steps.rerank:
+        top = ranked[:RERANK_DEPTH]
+        ranked = [top[i] for i in rerank(question, [c.content for c in top])] + ranked[RERANK_DEPTH:]
+    return ranked
 
 
 def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = None, question: str = None,
@@ -84,10 +93,8 @@ def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = 
     openers = opening_chunks(db, user_id, doc_id) if doc_id else []
     opener_ids = {c.id for c in openers}
     if question and steps != Steps():
-        matched = ranked_chunks(db, query_vector, user_id, doc_id, question, steps)
-        if steps.fill:
-            matched = [c for c in matched if c.id not in opener_ids]
-        matched = matched[:MATCHED_CHUNKS]
+        matched = ranked_chunks(db, query_vector, user_id, doc_id, question, steps,
+                                skip=opener_ids if steps.fill else frozenset())[:MATCHED_CHUNKS]
     else:
         matched = find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=MATCHED_CHUNKS)
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
