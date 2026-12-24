@@ -1,234 +1,230 @@
-# Deploying and running it
+# Running it on AWS
 
-A push to `main` runs the tests, builds an image and replaces the running container. This file covers the first deploy of
-the demo, what the service costs and logs, and what to do when something is wrong.
+Pushing to `main` puts a new version live. This is what runs where, what it costs, how to set it up, how to go back, and what to
+do when something is wrong.
 
-`TO FILL` marks a number that hasn't been measured yet.
+```
+Site on Vercel ──HTTPS──> CloudFront ──HTTP──> one EC2 server (t4g.micro, 1 GB of memory)
+                                                ├─ api: the app, 2 processes
+                                                └─ db: Postgres with pgvector
+                                    S3: uploaded files, nightly backups
+                                    SSM: secrets and settings
+                                    CloudWatch: logs, kept 14 days
+```
+
+- Only CloudFront can reach the server, on port 80. There is no SSH, and Postgres can't be reached from outside.
+- Secrets are read from SSM when the app starts. None are in the image.
+- CloudFront talks to the server over plain HTTP. Encrypting that needs a domain and a certificate on the server.
 
 ## Where to run each command
 
 | Label | Where |
 |---|---|
-| CloudShell | The AWS console, region `ap-southeast-2` (Sydney), CloudShell icon in the top bar |
-| Server | The AWS console, EC2, Instances, `docintel-api`, Connect, Session Manager tab |
-| Repo | A terminal in the repo with `requirements-dev.txt` installed. These commands talk to the public API, never to AWS |
+| CloudShell | The AWS console, region Sydney (`ap-southeast-2`), CloudShell icon in the top bar. The prompt is `~ $` |
+| Server | From CloudShell: `aws ssm start-session --target <instance id>`. The prompt is `sh-5.2$`; `exit` leaves |
+| Repo | A terminal in this repo, with `requirements-dev.txt` installed |
 
-Three values are used below and aren't written here:
+## How a push goes live
 
-| Value | Where to find it |
-|---|---|
-| The API's address | GitHub, Settings, Secrets and variables, Actions, Variables, `API_URL` |
-| The image repository | CloudShell: `aws ecr describe-repositories --repository-names docintel-api --query 'repositories[0].repositoryUri' --output text` |
-| The backup bucket | CloudShell: `aws ssm get-parameter --name /docintel/S3_BUCKET --query Parameter.Value --output text` |
+1. GitHub runs the tests, then `eval/gate.py`.
+2. It builds the image, names it after the commit, and stores it. The last five are kept.
+3. The server pulls it, stops the old container and starts the new one. In between, the API is down.
+4. GitHub checks that the API answers. If it doesn't, the site is down until you [go back](#going-back).
 
-## First deploy of the demo
+The release of 24 December 2026 took 6 minutes from merging to the new version answering.
 
-The demo shows whatever documents belong to the account whose email is in `DEMO_USER_EMAIL`, and anyone can register an
-account. So the account is made, and its password checked, before the server is told its email.
+**`eval/gate.py` stops a deploy** if the code that reads, searches and answers has changed since it was scored on the tuning
+questions, or if that score is below `eval/floor.json`. It reads the logs in `runs/` and the git history, so it needs no key and
+costs nothing. If it says `BLOCKED`, run `eval/run.py`, then `eval/judge.py`, and commit the logs.
 
-**1. Back up the database.** Server:
+**Merge pull requests with a merge commit.** Squashing drops the commit that was scored, and the gate compares with it.
+
+**If a change alters how documents are read,** load the demo's policies again. Repo, with the demo account's details set as in
+[Setting it up](#setting-it-up), step 3:
+
+```bash
+python scripts/seed_demo.py --api "$API_URL" --replace
+```
+
+The old copy of a policy is used until the new one is ready. Other accounts' documents keep working as they were read.
+
+## Before a big release
+
+Server:
 
 ```bash
 sudo /opt/docintel/backup.sh
 ```
 
-CloudShell, to see that today's file is there:
+CloudShell. The first shows whether today's backup is there. The second gives a date if the version you'd go back to can still be
+used, and an error if it can't:
 
 ```bash
-BUCKET=$(aws ssm get-parameter --name /docintel/S3_BUCKET --query Parameter.Value --output text)
-aws s3 ls "s3://$BUCKET/backups/"
+aws s3 ls "s3://$(aws ssm get-parameter --name /docintel/S3_BUCKET --query Parameter.Value --output text)/backups/"
+aws ecr describe-images --repository-name docintel-api --image-ids imageTag=<full commit hash> --query 'imageDetails[0].imagePushedAt'
 ```
 
-**2. Check that the version to go back to still has an image.** CloudShell. The registry keeps the last five images, so an
-error here means `0489cce` can no longer be rolled back to:
+## Going back
+
+Server, with the full hash of the commit to go back to:
 
 ```bash
-aws ecr describe-images --repository-name docintel-api \
-  --image-ids imageTag=0489cce70b7c343dbc1c2ba0a8dc6838a6b69bcb --query 'imageDetails[0].imagePushedAt'
+REPO=$(sudo docker inspect --format '{{.Config.Image}}' api | cut -d: -f1)
+sudo /opt/docintel/deploy.sh "$REPO:<full commit hash>"
 ```
 
-**3. Make the demo account on the site as it is now.** Repo, in Bash. No mail is ever sent to the address:
+It ends with `api healthy on ...`. This hasn't been tried on the live server yet.
+
+- `0489cce70b7c343dbc1c2ba0a8dc6838a6b69bcb` is the last version before the demo. It has no `/demo` or `/stats`, so take the site
+  back too, in Vercel under Deployments.
+- The database stays as it is. The columns added since can be empty, and the old version ignores the new table.
+- `main` still holds the newer code, so the next push would deploy it again. Revert the merge on `main` first.
+
+To restore a backup over the current database, on the server:
 
 ```bash
-export API_URL=...              # the API's address
-export DEMO_USER_EMAIL=...
+aws s3 cp s3://<bucket>/backups/<file>.dump - | sudo docker exec -i db pg_restore -U docintel -d docintel --clean
+```
+
+## Setting it up
+
+**1. Create everything on AWS.** CloudShell, with this repo's `infra/` folder copied there:
+
+```bash
+infra/setup.sh budget you@example.com   # emails when the month passes US$5, or is forecast to
+infra/setup.sh storage                  # image store, S3 bucket, logs
+infra/setup.sh secrets                  # makes the secrets, asks for the OpenAI key
+infra/setup.sh iam                      # what the server may do
+infra/setup.sh instance                 # the server, with Docker and Postgres
+infra/setup.sh cdn                      # CloudFront
+infra/setup.sh github                   # a user for deploys; prints what to set on GitHub
+```
+
+The deploy user can store images and run commands on this one server, and nothing else.
+
+**2. Deploy.** Set the variables and secrets that the last command prints, in GitHub under Settings, Secrets and variables,
+Actions. Push to `main`. On Vercel, set `VITE_API_URL` to the CloudFront address.
+
+**3. Make the demo account.** The demo answers from one account's documents. Anyone can register, so make the account and prove its
+password before telling the server its email. Repo, in Bash:
+
+```bash
+export API_URL=$(gh variable get API_URL)
+export DEMO_USER_EMAIL=...              # no mail is ever sent to it
 read -rs DEMO_USER_PASSWORD && export DEMO_USER_PASSWORD
 python scripts/seed_demo.py --api "$API_URL" --register-only
 ```
 
-Go on only if it prints `the account is yours: its password works`. If it says `login refused`, someone else has that
-address: choose another one.
+Go on only if it ends with `the account is yours: its password works`. `login refused` means that someone else has the address.
 
-**4. Tell the server which account it is.** CloudShell:
+**4. Tell the server.** CloudShell, then restart the app on the server:
 
 ```bash
 aws ssm put-parameter --name /docintel/DEMO_USER_EMAIL --type String --overwrite --value '...'
 ```
 
-Only if the frontend's address isn't `https://doc-intel-api.vercel.app`, also list every address a browser may call the
-API from, separated by commas:
-
 ```bash
-aws ssm put-parameter --name /docintel/ALLOWED_ORIGINS --type String --overwrite --value 'https://...,http://localhost:5173'
+sudo docker restart api
 ```
 
-The container reads these when it starts. After changing one on a running server: `sudo docker restart api`.
+If the site isn't at `https://doc-intel-api.vercel.app`, set `/docintel/ALLOWED_ORIGINS` the same way before restarting, to the
+addresses a browser may call the API from, separated by commas.
 
-**5. Deploy.** Merge the pull request into `main` with a merge commit. Squashing drops the commit that was scored, and the
-deploy check compares against it. The deploy takes TO FILL (first live deploy) minutes. Between the old container
-stopping and the new one answering, the site is down.
-
-**6. Load the policies.** Repo, in the terminal from step 3. The first command downloads the PDFs and checks each against its
-hash:
+**5. Load the policies.** Repo, in the terminal from step 3. The first command downloads the PDFs and checks each one's hash:
 
 ```bash
 python scripts/fetch_corpus.py
 python scripts/seed_demo.py --api "$API_URL"
 ```
 
-It should end with `7 of 7 ready` and no warning about `DEMO_USER_EMAIL`. Loading takes TO FILL (first live deploy)
-minutes. Running it again uploads only what's missing.
+It should end with `7 of 7 ready`. Running it again uploads only what's missing.
 
-**7. Check it.** The health check passes, an existing account can still log in and ask about an old document, and `/demo`
-answers the scooter question with a page.
-
-### A new server
-
-On a server with no account at all, do step 3, then step 4 and restart the container, then step 6. Until the server knows
-`DEMO_USER_EMAIL`, the account gets 3 uploads a day like any other, and there are seven policies.
-
-## Later deploys
-
-Push to `main`. If the change alters how documents are read, replace the demo's copies afterwards, or they stay as the old
-code read them. The old copy of a policy is used until the new one is ready:
-
-```bash
-python scripts/seed_demo.py --api "$API_URL" --replace
-```
-
-Documents uploaded by other accounts keep working as they were read. Their owners have to upload them again to get the new
-reading.
-
-### The deploy check
-
-`eval/gate.py` stops a deploy if the code that reads, searches and answers has changed since it was scored on the dev
-questions, or if that score is outside `eval/floor.json`. It reads the committed logs in `runs/` and the git history, so it
-needs no OpenAI key and costs nothing. When it says `BLOCKED`, score the code (`eval/run.py`, then `eval/judge.py`) and
-commit the logs. Lower the floor only as a decision of its own, in its own commit.
-
-## Roll back
-
-`0489cce` is the last version before the demo. Server:
-
-```bash
-REPO=$(sudo docker inspect --format '{{.Config.Image}}' api | cut -d: -f1)
-sudo /opt/docintel/deploy.sh "$REPO:0489cce70b7c343dbc1c2ba0a8dc6838a6b69bcb"
-```
-
-It ends with `api healthy on ...`. Tried on TO FILL (rollback test), it took TO FILL minutes. For any other version, use its
-full commit hash. If it isn't among the last five images, it can't be rolled back to this way.
-
-- The database stays as it is. The columns added since are nullable, and the old version ignores the `requests` table.
-- `0489cce` has no `/demo` or `/stats`. Roll the frontend back too, in Vercel under Deployments, or those pages show an error.
-- `main` still holds the newer code, so the next push deploys it again. Revert the merge on `main` before anything else is
-  pushed.
-
-`deploy.sh` stops the old container before it starts the new one. When a deploy fails its health check the site is already
-down, and these same two commands bring it back.
-
-## Limits
-
-| Limit | Value |
-|---|---|
-| Demo questions per visitor per day | 10 |
-| Demo spending on OpenAI per day | US$0.25 |
-| Questions per account per day, `/documents/chat` and `/documents/search` together | 10 |
-| Spending on OpenAI per day, all accounts together | US$0.25 |
-| Uploads per account per day | 3 |
-| Documents stored per account | 5 |
-| New accounts per day, whole site | 10 |
-| A question | 500 characters |
-| An uploaded file | 5 MB; 100 pages for a PDF; 600,000 characters; 20 MB unpacked for a .docx |
-| Any other request | 64 KB |
-| Documents read at a time | 1 in each of the two server processes; the rest wait as "processing" |
-| Time to answer | 40 s for OpenAI, then a 503 that asks the visitor to try again |
-
-The time to answer is in `app/openai_client.py`. Everything else is at the top of `app/limits.py`, with the smaller checks
-that stop a file made to be slow to read.
-
-- Days are UTC days. A refusal is a 413 (size), 415 (type), 422 (a long question) or 429 (counts and budgets), with a
-  sentence to show as it is and a `code`.
-- Each budget counts every question, including failed ones, and the demo's background checks. The accounts' budget also
-  counts reading uploads. An answer that times out counts as US$0.01, because OpenAI may charge for it and never says how
-  much. Answers already under way when a budget runs out are finished, so a day can end a little over it.
-- Deleting a document doesn't give an upload back. An account that had more than 5 documents before these limits keeps them
-  and can ask about them, and can add one once it has fewer than 5.
-- The account in `DEMO_USER_EMAIL` has no limit on uploads or stored documents. Its files have the same size and page limits.
-- Logging in, listing documents and `/stats` have no limit. Someone sending enough of them can still slow the server down.
-
-US$0.25 allows about 130 demo questions a day, an estimate: US$0.25 divided by the cost of an answer (US$0.0009, measured in
-`runs/final-test.jsonl`) plus one fifth of the cost of a check. A check costs about US$0.005, an estimate from the 15 answers
-with claims in `runs/judge-baseline-*.4e55ca5b.jsonl`. If it costs the US$0.0069 the judge took to mark an answer in the final
-test, which includes more than the check does, it's about 110 a day.
+**To delete everything,** run `infra/teardown.sh` in CloudShell. That includes the uploads and the backups, so download those first.
 
 ## Monthly cost
 
 | What | US$ a month |
 |---|---|
-| AWS: one `t4g.micro` with 16 GB of disk, a public IPv4 address, CloudFront, S3, logs | TO FILL (AWS bill for the first full month) |
-| OpenAI, at 1,000 demo questions a month | about 1.90, estimate: 0.92 for the answers, 1.00 for the checks |
-| OpenAI, demo at its limit every day of a 31-day month | 7.75 |
-| OpenAI, accounts at theirs every day of a 31-day month | 7.75 |
+| Server, `t4g.micro` | 7.74 |
+| Public address | 3.65 |
+| Disk, 16 GB | 1.54 |
+| Images, files, CloudFront, logs | about 0.10 |
+| **AWS** | **about 13** |
+| OpenAI at 1,000 demo questions | about 1.90 |
+| OpenAI if the demo hits its limit every day | 7.75 |
+| OpenAI if signed-in accounts hit theirs every day | 7.75 |
 
-The public address is US$0.005 an hour of the AWS line, about US$3.65 a month ([VPC pricing](https://aws.amazon.com/vpc/pricing/)).
-An AWS budget emails when the month passes US$5, or is forecast to. It doesn't see OpenAI's bill.
+These are estimates. AWS is priced from its Sydney price list of 1 November 2026. The 1.90 is 0.92 for the answers, measured in
+`runs/final-test.jsonl`, and about 1.00 for checking 1 in 5 of them. The AWS budget email doesn't see OpenAI's bill.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Demo questions, per visitor per day | 10 |
+| Demo spending on OpenAI, per day | US$0.25 |
+| Questions, per account per day | 10 |
+| Spending on OpenAI, all accounts together, per day | US$0.25 |
+| Uploads, per account per day | 3 |
+| Documents stored, per account | 5 |
+| New accounts, whole site, per day | 10 |
+| A question | 500 characters |
+| A file | 5 MB; 100 pages for a PDF; 600,000 characters; 20 MB unpacked for a Word file |
+| Any other request | 64 KB |
+| Files read at a time | 1 in each of the two processes; the rest wait as `processing` |
+| Time to answer | 40 s for OpenAI, then a message to try again |
+
+They are at the top of `app/limits.py`, except the time to answer, which is in `app/openai_client.py`.
+
+- A day is a UTC day. Going over a daily limit gives a 429, a file that is too big a 413, the wrong type a 415 and a long question
+  a 422. Each comes with a sentence to show as it is.
+- Failed questions and background checks count towards spending. An answer that times out counts as US$0.01, because OpenAI may
+  charge for it and never says how much.
+- Answers already under way when the money runs out are finished, so a day can end slightly over.
+- Deleting a document doesn't give an upload back.
+- The demo account has no limit on uploads or stored documents.
+- US$0.25 is about 110 to 130 demo questions a day, an estimate from the cost of an answer and of a check.
+
+**Not limited:** logging in, listing documents, and `/stats`. Enough of those requests could slow the server down.
 
 ## What is logged
 
-One row per question and per upload in the `requests` table, and one a day for each limit a person runs into. Nothing
-deletes old rows. `/stats` leaves uploads out.
+One row for each question and upload, in the `requests` table. Nothing deletes old rows.
 
 | | Demo | Signed-in |
 |---|---|---|
-| Time, status, error name, document id, passage ids, refused or not | yes | yes |
+| Time, status, error, document and passage numbers, refused or not | yes | yes |
 | Milliseconds per step, tokens, cost | yes | yes |
 | The question's text | yes, and the page says so | no |
-| Visitor, as a keyed hash of the IP address | yes | no |
-| The account's number | no | yes |
-| Thumbs up or down, result of the grounded check | yes | no |
+| Who asked | a keyed hash of the IP address | the account's number |
+| Thumbs up or down, result of the check | yes | no |
 
-The answer's text and the IP address itself are never stored in the table. `/stats` shows totals only, with no question text.
+The answer's text and the IP address itself are never stored in the table. `GET /stats` on the API gives daily totals, with no
+question text.
 
-The containers' output goes to CloudWatch, log group `/docintel/api`, and is kept for 14 days. It holds errors, document ids
-and, for demo answers only, the text of any claim the grounded check found unsupported.
+The app's output goes to CloudWatch, in `/docintel/api`. It holds errors, document numbers and, for the demo only, any claim that
+the check found unsupported. The nightly backup, at 19:00 UTC, includes the `requests` table and is kept for 14 days.
 
-A database backup goes to the bucket every night at 19:00 UTC and is kept for 14 days. It includes the `requests` table.
-
-## The uptime check
+## When the hourly check fails
 
 `.github/workflows/uptime.yml` runs every hour. It fails if the API doesn't answer, or if more than 1 in 5 of the last hour's
-questions errored, with at least 5 asked. GitHub emails whoever last changed its schedule.
-
-- It runs only once it's on `main`.
-- **GitHub switches it off after 60 days without activity in the repo.** To switch it back on: the repo's Actions tab, `uptime`,
-  Enable workflow. The same page has "Run workflow", to run it now.
-
-When it fails, look at the API's errors. CloudShell:
+questions errored, with at least 5 asked. GitHub sends the email. CloudShell:
 
 ```bash
 aws logs tail /docintel/api --log-stream-names api --since 2h --filter-pattern ERROR
 ```
 
-`credit_balance_exhausted` or `insufficient_quota` means the OpenAI account needs topping up. `invalid_api_key` means
-`/docintel/OPENAI_API_KEY` needs replacing, then `sudo docker restart api`.
+- `credit_balance_exhausted` or `insufficient_quota`: top up the OpenAI account.
+- `invalid_api_key`: replace `/docintel/OPENAI_API_KEY`, then `sudo docker restart api` on the server.
 
-## When grounded drops
+**GitHub switches the check off after 60 days without activity in the repo.** To switch it on again: Actions, `uptime`, Enable
+workflow.
 
-After 1 in 5 demo answers, a second model checks each claim against the passages the answer cites, by section 4 of
-`eval/rubric.md`. A refusal that cites nothing isn't checked. `/stats` shows how many were checked and how many were grounded.
+## When answers stop matching their sources
 
-The number to compare with is the test run's: 34 of 40 answers grounded (85%), in `RESULTS.md`. With few checks a day, one bad answer moves the share a
-long way, so read the counts over a week.
+After 1 in 5 demo answers, a second model checks each claim against the passages it cites. `GET /stats` counts how many were
+checked and how many passed. On the test it was 34 of 40 (`RESULTS.md`). With few checks a day, one bad answer moves the share a
+lot, so read it over a week.
 
 **1. Read the claims that failed.** CloudShell:
 
@@ -243,15 +239,15 @@ sudo docker exec db psql -U docintel -d docintel -c \
   "SELECT id, created_at, document_id, question, chunk_ids FROM requests WHERE grounded IS FALSE ORDER BY id DESC LIMIT 20"
 ```
 
-**3. Ask one again on `/demo` and open the cited page.** The checking model can be wrong: it agreed with the marks made by hand
-on 18 of 20 answers (`RESULTS.md`).
+**3. Ask one again on `/demo` and open the cited page.** The checking model can be wrong. In testing, it agreed with the marks made
+by hand on 18 of 20 answers.
 
-**4. If the answers are wrong, find when it began.**
+**4. If the answers really are worse, find when it began.**
 
-- With a deploy: roll back, then fix it and score it again.
-- With `--replace`: the documents are read differently now. Look at the passages listed in `chunk_ids`.
-- With neither: OpenAI may have changed the model. Score the dev questions again under a new run name and compare it with
-  the last run using `eval/score.py`.
+- With a deploy: go back, then fix it and score it again.
+- After `--replace`: the documents are read differently now. Look at the passages in `chunk_ids`.
+- Neither: OpenAI may have changed the model. Score the tuning questions again under a new name and compare with
+  `eval/score.py`.
 
-If the number of checks stops growing while questions keep coming, the check itself is failing. Search the log for
+If questions keep coming but the number of checks doesn't grow, the check itself is failing. Search the log for
 `grounded check failed`.
