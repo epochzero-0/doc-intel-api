@@ -94,8 +94,6 @@ def summary(rows: list[dict], verdicts: dict[str, dict], questions: dict[str, di
         "usd_per_1000": sum(r["cost_usd"] for r in rows) / len(rows) * 1000,
         "types": {kind: count([r for r in rows if r["type"] == kind], lambda r: verdicts[r["id"]]["correct"])
                   for kind in cq.PER_SPLIT if any(r["type"] == kind for r in rows)},
-        "docs": {doc: count([r for r in rows if r["doc"] == doc], lambda r: verdicts[r["id"]]["correct"])
-                 for doc in dict.fromkeys(r["doc"] for r in rows)},
     }
 
 

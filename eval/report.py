@@ -33,7 +33,7 @@ def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> 
         s = score.summary(rows, verdicts, questions)
         marks.append([name, *(of(s[k]) for k in ("correct", "right_answerable", "wrong_answers", "wrong_refusals", "grounded", "recall",
                                              "both_places", "right_page"))])
-        docs.append((name, s["docs"]))
+        docs.append((name, correct_by_document(rows, verdicts)))
         wrong.append(f"{name} {answered_wrong(rows, verdicts)}")
         costs.append([name, f"{s['p50']:,}", f"{s['p95']:,}", f"{s['usd_per_1000']:.2f}",
                       ", ".join(f"`{m}`" for m in log.header["models"]), f"`{log.header['commit'][:7]}`",
@@ -67,6 +67,13 @@ def answered_wrong(rows: list[dict], verdicts: dict) -> str:
     answerable = [r["id"] for r in rows if not r["refuse"]]
     found = sorted(i for i in answerable if score.answered_wrong(verdicts[i]))
     return f"{len(found)} of {len(answerable)}" + (f" ({', '.join(found)})" if found else "")
+
+
+def correct_by_document(rows: list[dict], verdicts: dict) -> dict:
+    marks = {}
+    for r in rows:
+        marks.setdefault(r["doc"], []).append(verdicts[r["id"]]["correct"] if verdicts else None)
+    return {doc: (sum(m), len(m)) if verdicts else None for doc, m in marks.items()}
 
 
 def by_document(docs: list[tuple[str, dict]]) -> list[str]:
