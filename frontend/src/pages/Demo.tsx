@@ -13,7 +13,7 @@ const MAX_LENGTH = 500
 
 function announcement(turn: DemoTurn | undefined) {
   if (!turn) return ''
-  if (turn.status === 'working') return 'Reading the policy'
+  if (turn.status === 'working') return 'Reading the document'
   if (turn.status === 'error') return turn.error ?? ''
   const text = turn.result?.answer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '') ?? ''
   return turn.result?.refused ? `The document doesn't settle this. ${text}` : `Answer: ${text}`
@@ -36,7 +36,7 @@ export default function Demo() {
 
   useEffect(() => {
     const previous = document.title
-    document.title = 'Ask a travel policy | Doc Intel'
+    document.title = 'Ask a long document | Doc Intel'
     return () => {
       document.title = previous
     }
@@ -78,7 +78,7 @@ export default function Demo() {
       </header>
 
       <p role="note" className="sticky top-0 z-10 border-y border-line bg-surface px-4 py-2 text-center text-sm">
-        Unofficial. Shows what the policy says; your insurer decides the claim.
+        Unofficial. Shows what a document says. Your insurer or tax office decides.
       </p>
 
       {/* The scroll margin keeps a focused control clear of the line above. */}
@@ -86,18 +86,19 @@ export default function Demo() {
         <section className="grid min-w-0 content-start gap-6" aria-labelledby="ask">
           <div className="grid gap-2">
             <h1 id="ask" className="font-serif text-title font-medium">
-              Ask a travel insurance policy
+              Ask a long document
             </h1>
             <p className="max-w-prose text-muted">
-              Pick a real policy and ask in your own words. Each answer links to the page it came from. No account needed.
+              Pick a tax guide or a travel policy and ask in your own words. Each answer links to the page it came from.
+              No account needed.
             </p>
           </div>
 
           {policies.isPending ? (
-            <Working>Loading the policies</Working>
+            <Working>Loading the documents</Working>
           ) : policies.isError && list.length === 0 ? (
             <div role="alert" className="grid gap-2 rounded border border-bad/30 bg-bad-soft p-3 text-sm text-bad">
-              <p>{errorMessage(policies.error, 'The policies could not be loaded. Try again in a minute.')}</p>
+              <p>{errorMessage(policies.error, 'The documents could not be loaded. Try again in a minute.')}</p>
               <Button
                 variant="ghost"
                 size="sm"
@@ -109,12 +110,14 @@ export default function Demo() {
               </Button>
             </div>
           ) : !policy ? (
-            <p className="rounded border border-line p-3 text-sm text-muted">No policies are loaded yet. Check back soon.</p>
+            <p className="rounded border border-line p-3 text-sm text-muted">
+              No documents are loaded yet. Check back soon.
+            </p>
           ) : (
             <>
               <div className="grid gap-1.5">
                 <label htmlFor="policy" className="text-sm font-medium">
-                  Policy
+                  Document
                 </label>
                 <select
                   id="policy"
@@ -234,7 +237,7 @@ export default function Demo() {
           </h2>
           {turns.length === 0 ? (
             <p className="max-w-prose text-sm text-muted">
-              Answers show here, with the section and page of the policy behind each one. If the policy doesn't answer your
+              Answers show here, with the section and page behind each one. If the document doesn't answer your
               question, it says so.
             </p>
           ) : (
