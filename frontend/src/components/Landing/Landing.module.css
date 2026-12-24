@@ -201,6 +201,8 @@
   top: 0;
   max-width: none;
   transform-origin: 0 0;
+  /* Keeps the full-size drawing when the page is still. Without it the browser redraws the shrunk text, which comes out soft. */
+  will-change: transform;
   /* --px is one pixel on screen, whatever the page is shrunk to */
   box-shadow:
     0 0 0 var(--px) var(--line),
