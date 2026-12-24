@@ -99,7 +99,8 @@ def render() -> str:
     if runs:
         lines += ["", "- **Correct:** the answer states every point a right answer must, and none it mustn't. For a question the "
                   "document doesn't answer, correct is saying so.",
-                  "- **Grounded:** every claim is supported by the passage it cites.",
+                  "- **Grounded:** every claim is supported by the passage it cites. A plain refusal claims nothing, so it counts "
+                  "as grounded.",
                   "- **Recall@5:** the passages a right answer needs are in the first five found.",
                   "- **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.",
                   "- Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.",
