@@ -152,6 +152,12 @@ Answers where they differ: 2 (q053, q071).
 | `a1f1dac0` | 16 of 20 | 19 of 20 | 17 of 20 | 4 (q053, q058, q071, q052) |
 | `4e55ca5b` | 18 of 20 | 20 of 20 | 18 of 20 | 2 (q053, q071) |
 
+### Ten more, from the final version
+
+The author marked 10 answers from `final-dev`, two of each type of question. Both of the judge's marks match on **7 of 10**: correct on 8, grounded on 8. They differ on 3 (q079, q017, q005).
+
+This isn't a blind check: the author had seen the run's totals and a suggested set of marks before marking. Neither the rubric nor the marks were changed after comparing.
+
 ## Known limit: the `refused` flag
 
 The API's `refused` can be false on a reply whose text says the document doesn't settle the question, so the demo shows it as an answer. The tables above go by the judge, who reads the text.

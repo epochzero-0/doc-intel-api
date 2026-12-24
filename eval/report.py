@@ -165,8 +165,8 @@ def final_judge_section() -> list[str]:
             f"The author marked {match['n']} answers from `final-dev`, two of each type of question. Both of the judge's marks "
             f"match on **{match['both']} of {match['n']}**: correct on {match['correct']}, grounded on {match['grounded']}. "
             f"They differ on {names(match['differ'])}.", "",
-            "These marks weren't fully blind. The author had heard the run's totals, and the judge's marks on up to two of "
-            "the ten had been given away in a working session."]
+            "This isn't a blind check: the author had seen the run's totals and a suggested set of marks before marking. "
+            "Neither the rubric nor the marks were changed after comparing."]
 
 
 def flag_section(runs: list[tuple[Log, dict]], questions: dict) -> list[str]:
