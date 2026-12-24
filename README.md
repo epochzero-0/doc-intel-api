@@ -3,12 +3,16 @@
 Ask any long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
 settle it, it tells you.
 
-**Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.** That one was built
-the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them to GPT-4o.
+**Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.**
+
+- **The first version** worked the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them
+  to GPT-4o.
+- **This one** keeps a rule together with its heading and page. It searches in the document's words as well as yours, so
+  "scooter" finds "motorcycling". Then it checks each rule against your question before it answers.
 
 Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
 
-**[Try the demo](https://doc-intel-api.vercel.app/demo)**, no account needed ·
+**[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
 [see the results](https://doc-intel-api.vercel.app/stats)
 
 ![A question about commuting costs, the one page of a 62-page tax guide that settles it, the sentence, and the answer](docs/demo.gif)
