@@ -32,6 +32,9 @@ RETRY_WAIT_S = 0.5  # when OpenAI doesn't say how long to wait
 
 # max_retries=0: the library's own retry knows nothing of the time left, and retries an account without credits
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), timeout=TIMEOUT_S, max_retries=0)
+# The library imports these two on first use. A question uses them from two threads at once, and Python can stop one of
+# two threads importing the same package as deadlocked.
+client.chat.completions, client.embeddings
 
 NO_CREDITS = {"credit_balance_exhausted", "insufficient_quota"}
 
