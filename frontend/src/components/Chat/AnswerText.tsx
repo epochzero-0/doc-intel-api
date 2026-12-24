@@ -20,11 +20,16 @@ type Props = {
   // label for citation n (1-based); omit to render citations as plain markers
   citationLabel?: (n: number) => string
   onCitation?: (n: number) => void
+  // address citation n opens in a new tab; undefined for a number with no passage
+  citationHref?: (n: number) => string | undefined
   sweep?: boolean
 }
 
+const CITATION_CLASS =
+  'inline-block min-w-[1.5em] rounded-sm px-1 py-0.5 text-center underline decoration-cite/40 underline-offset-2 hover:bg-hl-soft'
+
 // Each sentence that ends in a citation gets the highlighter. [n] links to retrieved passage n.
-export default function AnswerText({ text, citationLabel, onCitation, sweep = true }: Props) {
+export default function AnswerText({ text, citationLabel, onCitation, citationHref, sweep = true }: Props) {
   const parts = stripSourcesBlock(text).split(CITATION)
   const out: ReactNode[] = []
   let marks = 0
@@ -37,11 +42,22 @@ export default function AnswerText({ text, citationLabel, onCitation, sweep = tr
           {nums.map((n, j) => (
             <Fragment key={n}>
               {j > 0 && ','}
-              {onCitation ? (
+              {citationHref?.(n) ? (
+                <a
+                  href={citationHref(n)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={CITATION_CLASS}
+                  aria-label={`Source ${n}${citationLabel ? `, ${citationLabel(n)}` : ''}, opens in a new tab`}
+                  title={citationLabel?.(n)}
+                >
+                  {n}
+                </a>
+              ) : onCitation ? (
                 <button
                   type="button"
                   onClick={() => onCitation(n)}
-                  className="inline-block min-w-[1.5em] rounded-sm px-1 py-0.5 text-center underline decoration-cite/40 underline-offset-2 hover:bg-hl-soft"
+                  className={CITATION_CLASS}
                   aria-label={`Show passage ${n}${citationLabel ? `, ${citationLabel(n)}` : ''}`}
                   title={citationLabel?.(n)}
                 >
@@ -69,6 +85,8 @@ export default function AnswerText({ text, citationLabel, onCitation, sweep = tr
     const claim = part.slice(cut)
     const trimmed = claim.trimStart()
     out.push(<Fragment key={`${i}-lead`}>{lead + claim.slice(0, claim.length - trimmed.length)}</Fragment>)
+    // [1][3] has nothing between its two citations to highlight.
+    if (!trimmed) return
     out.push(
       <mark
         key={`${i}-mark`}
