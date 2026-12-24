@@ -8,7 +8,7 @@ export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 // Two significant digits: 0.0041, not 0.00.
 export const usd = (n: number) => (n === 0 ? 'US$0' : `US$${n.toFixed(Math.max(2, 1 - Math.floor(Math.log10(n))))}`)
 
-// Under 20, one more question moves a percentage by 5 points or more, so the counts stand alone.
+// Under 20, one question is worth more than 5 points, so the counts stand alone.
 export const MIN_FOR_PERCENT = 20
 
 // Never rounds to 0% or 100% when it isn't.
