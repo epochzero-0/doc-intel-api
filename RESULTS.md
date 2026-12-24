@@ -30,16 +30,35 @@ Correct by type of question:
 | Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
 | --- | --- | --- | --- | --- | --- | --- |
 | baseline-dev | 15 of 40 | 36 of 40 | 0 of 10 | 20 of 30 | 12 of 30 | – |
+| sections-dev | 17 of 40 | 33 of 40 | 0 of 10 | 16 of 30 | 17 of 30 | 12 of 30 |
 
 Correct by type of question:
 
 | Run | exclusion | condition | table | two-place | refuse |
 | --- | --- | --- | --- | --- | --- |
 | baseline-dev | 0 of 8 | 1 of 8 | 4 of 7 | 0 of 7 | 10 of 10 |
+| sections-dev | 0 of 8 | 1 of 8 | 6 of 7 | 0 of 7 | 10 of 10 |
 
 | Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
 | --- | --- | --- | --- | --- | --- | --- |
 | baseline-dev | 1,438 | 2,024 | 3.01 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
+| sections-dev | 1,508 | 2,455 | 2.82 | `gpt-4o`, `text-embedding-3-small` | `656c0c5` | `5f7d0b112d64` |
+
+| Run | Against | Correct: fixed | Correct: broken | Recall@5: fixed | Recall@5: broken |
+| --- | --- | --- | --- | --- | --- |
+| sections-dev | baseline-dev | 2 (q029, q069) | 0 | 5 (q007, q017, q027, q043, q061) | 0 |
+
+## Ways to split the documents
+
+Compared on the dev questions the documents answer, by recall@5 alone, with no answers written. The app uses 1,100 characters, with the document's title left off.
+
+| Log | Passage | Recall@5 | Passages in those documents | Commit |
+| --- | --- | --- | --- | --- |
+| `reading-dev` | 400 characters | 11 of 30 | 1,699 | `656c0c5` |
+| `reading-dev` | 800 characters | 14 of 30 | 1,142 | `656c0c5` |
+| `reading-dev` | 1,100 characters | 17 of 30 | 1,034 | `656c0c5` |
+| `reading-dev` | 1,600 characters | 16 of 30 | 962 | `656c0c5` |
+| `reading-dev` | 1,100, title on every passage | 16 of 30 | 1,037 | `656c0c5` |
 
 ## Checking the judge
 
@@ -71,8 +90,11 @@ Answers where they differ: 2 (q053, q071).
 | `judge-baseline-dev.a1f1dac0.jsonl` | 0.0617 |
 | `judge-baseline-test.4e55ca5b.jsonl` | 0.1449 |
 | `judge-baseline-test.a1f1dac0.jsonl` | 0.0326 |
+| `judge-sections-dev.4e55ca5b.jsonl` | 0.1616 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
 | `judge-trial-now.a1f1dac0.jsonl` | 0.0114 |
+| `reading-dev.jsonl` | 0.0079 |
+| `sections-dev.jsonl` | 0.1158 |
 | `trial-baseline.jsonl` | 0.0087 |
 | `trial-now.jsonl` | 0.0087 |
-| **All runs** | **0.6742** of 5.00 |
+| **All runs** | **0.9594** of 5.00 |

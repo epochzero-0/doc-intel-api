@@ -132,7 +132,7 @@ def test_a_replacement_that_fails_keeps_the_old_copy(run, monkeypatch):
 
     def fail(text):
         raise RuntimeError("no embedding")
-    monkeypatch.setattr(main, "get_embedding", fail)
+    monkeypatch.setattr(main, "get_embeddings", fail)
     code, out = run("--replace")
     assert code == 1 and "0 of 2 ready" in out and "the old copy is still in use" in out
     assert stored()[:2] == before

@@ -15,8 +15,8 @@ import os
 import re
 import uuid
 from fastapi import UploadFile, File
-from app.processing.embedder import chunk_text, get_embedding
-from app.processing.parser import extract_text
+from app.processing.embedder import get_embedding, get_embeddings, make_passages
+from app.processing.parser import read_blocks
 from app.processing.search import find_relevant_chunks
 from app.storage import make_storage
 from fastapi import BackgroundTasks
@@ -123,9 +123,9 @@ def process_document_task(doc_id: int, storage_key: str):
     db = SessionLocal()
     try:
         with storage.local_copy(storage_key) as file_path:
-            raw_text = extract_text(file_path)
+            passages = make_passages(read_blocks(file_path))
 
-        if not raw_text or raw_text.startswith("Unsupported"):
+        if not passages:
             storage.delete(storage_key)
             doc = db.query(models.Document).filter(models.Document.id == doc_id).first()
             if doc:
@@ -134,20 +134,18 @@ def process_document_task(doc_id: int, storage_key: str):
             log.warning("doc %s: no extractable text, marked failed", doc_id)
             return
 
-        # 5. break into chunks
-        chunks = chunk_text(raw_text)
-
-        # 7. Generate Embeddings and Save Chunks
-        log.info("doc %s: embedding %d chunks", doc_id, len(chunks))
-        for i, chunk_content in enumerate(chunks):
-            vector = get_embedding(chunk_content)
-            new_chunk = models.Chunk(
+        log.info("doc %s: embedding %d passages", doc_id, len(passages))
+        vectors = get_embeddings([p.content for p in passages])
+        for i, (passage, vector) in enumerate(zip(passages, vectors, strict=True)):
+            db.add(models.Chunk(
                 document_id=doc_id,
-                content=chunk_content,
+                content=passage.content,
                 chunk_index=i,
-                embedding=vector
-            )
-            db.add(new_chunk)
+                embedding=vector,
+                page_start=passage.page_start,
+                page_end=passage.page_end,
+                section=passage.section,
+            ))
         
         # NEW: Update the status to completed
         doc = db.query(models.Document).filter(models.Document.id == doc_id).first()
