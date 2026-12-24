@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
@@ -119,8 +120,12 @@ ANSWER_RULES = """You answer questions about documents, using numbered passages 
 
 Fill in the fields in this order:
 - working: notes, at most 30 words. The person's facts that matter, each with the passage that deals with it, or "none".
-- settled: true if the passages give what was asked for: the yes or no, amount, time or steps. An exclusion that fits the person's facts settles it, even if another rule would allow the same thing. So does a requirement their facts don't meet. So does a rule with conditions that deals with their facts: an "if" or "unless" they haven't mentioned is a condition for the answer to state, not a gap. False if the passages hold only a related rule, if they don't mention something the reply turns on, or if the rule turns on a table, section or defined term they don't show, or on a word whose ordinary meaning leaves the person's case open. That an exception might exist somewhere else is no reason for false.
-- answer: what the person reads, as short plain sentences in order, about 60 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. If settled is false, give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
+- outcome: how the passages resolve the question. Take the first that fits:
+  "ruled_out": an exclusion covers what the person describes, in the ordinary meaning of its words, or their facts don't meet a requirement. Another rule that would allow it, an "unless" they haven't mentioned, or an exception that might exist elsewhere doesn't change this.
+  "answered": the passages give the yes, amount, time, steps or description asked for. An "if" they haven't mentioned is a condition for the answer to state.
+  "not_mentioned": the passages don't mention what the person asks about, or hold only a related rule.
+  "not_shown": the rule turns on a table, section or defined term that the passages don't show, or on a word whose ordinary meaning leaves the person's case open.
+- answer: what the person reads, as short plain sentences in order, about 60 words in all. Each has its text, without passage numbers, and passages: the numbers of the passages it comes from, empty only if it says nothing about what the document says. For "ruled_out", state the exclusion or requirement and any "unless" in it. For "not_mentioned" and "not_shown", give the related rule and say what the passages don't settle, or only say what is missing if no passage bears on the question.
 - nearest: the numbers of the one to three passages closest to the question."""
 
 
@@ -134,9 +139,9 @@ class Sentence(Fields):
 
 
 class Reply(Fields):
-    """What the model fills in, in this order, so it has made its notes before it decides `settled`."""
+    """What the model fills in, in this order, so it has made its notes before it decides `outcome`."""
     working: str
-    settled: bool
+    outcome: Literal["ruled_out", "answered", "not_mentioned", "not_shown"]
     answer: list[Sentence]
     nearest: list[int]
 
@@ -155,15 +160,16 @@ def place(chunk) -> str | None:
     return f"{section} ({page})" if section and page else section or page or None
 
 
-# A passage number the model wrote into its text as well: "[3]" or "(passage 3)"
-OWN_CITATION = re.compile(r"\s*(?:\[\d+(?:\s*,\s*\d+)*\]|\(passages? \d+(?:\s*(?:,|and)\s*\d+)*\))", re.IGNORECASE)
+# A passage number the model wrote into its text as well: "[3]", "(passage 3)", or "(3, 4)" after the full stop
+NUMBERS = r"\d+(?:\s*(?:,|and|[-\u2013])\s*\d+)*"
+OWN_CITATION = re.compile(rf"\s*(?:\[{NUMBERS}\]|\(passages? {NUMBERS}\)|(?<=[.!?])\s*\({NUMBERS}\)\.?$)", re.IGNORECASE)
 
 
 def cited_text(sentences: list[Sentence], chunks: list) -> str:
     """One paragraph, each sentence followed by its citations: "It is excluded [3][4]." """
     out = []
     for sentence in sentences:
-        text = OWN_CITATION.sub("", sentence.text).strip()
+        text = OWN_CITATION.sub("", sentence.text.strip()).strip()
         numbers = "".join(f"[{n}]" for n in dict.fromkeys(sentence.passages) if 1 <= n <= len(chunks))
         if text and numbers:
             end = text[-1] if text[-1] in ".!?:" else "."
@@ -199,6 +205,7 @@ def generate_answer(query: str, relevant_chunks: list) -> str:
     except ValidationError:  # cut short, or OpenAI's own safety refusal, which has no content
         raise Unavailable("bad_reply") from None
     answer = cited_text(fields.answer, relevant_chunks)
-    if not answer and fields.settled:
+    settled = fields.outcome in ("ruled_out", "answered")
+    if not answer and settled:
         raise Unavailable("bad_reply")
-    return answer if fields.settled else refusal_text(answer, fields.nearest, relevant_chunks)
+    return answer if settled else refusal_text(answer, fields.nearest, relevant_chunks)
