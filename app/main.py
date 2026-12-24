@@ -4,12 +4,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
-from app import models, schemas, auth, demo, limits, uploads
+from app import models, schemas, auth, demo, limits, mcp_server, uploads
 from app.chat import answer_question
 from app.dependencies import get_current_user
 from app.openai_client import Unavailable, question_clock, record_calls
 from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
+from contextlib import asynccontextmanager
 import asyncio
 import logging
 import os
@@ -29,7 +30,14 @@ log = logging.getLogger("docintel")
 
 storage = make_storage()
 
-app = FastAPI(title="Doc Intel API")
+@asynccontextmanager
+async def lifespan(app):
+    # FastAPI ignores on_event("startup") handlers once there's a lifespan, so it's called here
+    startup_event()
+    async with mcp_server.running():
+        yield
+
+app = FastAPI(title="Doc Intel API", lifespan=lifespan)
 
 # CORS configuration
 DEFAULT_ORIGINS = "https://doc-intel-api.vercel.app,http://localhost:3000,http://localhost:5173"
@@ -76,7 +84,6 @@ ADDED_COLUMNS = [
     ("chunks", "section", "VARCHAR"),
 ]
 
-@app.on_event("startup")
 def startup_event():
     with engine.begin() as conn:
         # Each server worker runs this. Without the lock, two of them creating the same new table
@@ -327,3 +334,4 @@ def chat_with_docs(
 
 
 app.include_router(demo.router)
+app.router.routes.extend(mcp_server.routes)

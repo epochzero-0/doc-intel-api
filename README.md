@@ -13,7 +13,7 @@ settle it, it tells you.
 Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
 
 **[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
-[see the results](https://doc-intel-api.vercel.app/stats)
+[see the results](https://doc-intel-api.vercel.app/stats) · [use it from Claude or another AI assistant](#use-it-from-your-ai-assistant)
 
 ![A question about commuting costs, the one page of a 62-page tax guide that settles it, the sentence, and the answer](docs/demo.gif)
 
@@ -33,6 +33,20 @@ sentence saying the list isn't covered is on the page before.
 
 To check that it hadn't only learned insurance, I also gave it a US tax guide it was never tuned on. It got 12 of 15 right, and the
 first version got 6.
+
+## Use it from your AI assistant
+
+Doc Intel is also an MCP server. MCP is the open standard for giving an AI assistant tools. Add this address to Claude, or to
+another assistant that takes MCP servers by address. There's no sign-in:
+
+```
+https://d2lsz7byx8f9wk.cloudfront.net/mcp
+```
+
+Then ask about the tax guide or any of the policies. The assistant searches them through Doc Intel, writes the answer itself, and
+links to the page. The scores here are for Doc Intel's own answers, not for what an assistant writes.
+
+[How to add it to Claude](docs/mcp.md)
 
 ## How it works
 
