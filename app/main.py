@@ -39,10 +39,16 @@ def home():
 
 @app.on_event("startup")
 def startup_event():
-    Base.metadata.create_all(bind=engine)
-    # create_all doesn't add columns to an existing table
     with engine.begin() as conn:
+        # Each server worker runs this. Without the lock, two of them creating the same new table
+        # at once makes one fail to start.
+        conn.execute(text("SELECT pg_advisory_xact_lock(463001)"))
+        Base.metadata.create_all(bind=conn)
+        # create_all doesn't add columns to an existing table
         conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_key VARCHAR"))
+        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS page_start INTEGER"))
+        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS page_end INTEGER"))
+        conn.execute(text("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS section VARCHAR"))
 
 @app.post("/auth/register", response_model=schemas.UserOut)
 def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):

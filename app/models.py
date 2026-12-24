@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Text
+from sqlalchemy import JSON, Boolean, Column, Float, Integer, String, ForeignKey, DateTime, Text
 from pgvector.sqlalchemy import Vector
 from datetime import datetime
+from uuid import uuid4
 from app.database import Base 
 from sqlalchemy.orm import relationship 
 from pydantic import BaseModel
@@ -37,8 +38,35 @@ class Chunk(Base):
     chunk_index = Column(Integer, nullable=False)
     # 1536 dimensions for the OpenAI 'text-embedding-3-small' model
     embedding = Column(Vector(1536))
+    # where the passage is in the file; null for documents read before these columns, and for text files
+    page_start = Column(Integer)
+    page_end = Column(Integer)
+    section = Column(String)
 
     document = relationship("Document", back_populates="chunks")
+
+class Request(Base):
+    """One question and what answering it took. For a signed-in user's own documents, numbers only:
+    question and visitor stay null."""
+    __tablename__ = "requests"
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String, unique=True, nullable=False, default=lambda: uuid4().hex)  # what the browser gets
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    route = Column(String, nullable=False)  # chat, demo, mcp
+    status = Column(Integer, nullable=False)  # the HTTP status sent
+    error = Column(String)  # an exception's class name, or which limit was reached
+    document_id = Column(Integer)  # no foreign key: the row outlives the document
+    visitor = Column(String, index=True)  # demo only: a hash, for the daily limit
+    question = Column(Text)  # demo only
+    chunk_ids = Column(JSON)
+    refused = Column(Boolean)
+    ms_total = Column(Integer)
+    ms_steps = Column(JSON)  # {"embed": 120, "search": 8, "answer": 2100}
+    tokens_in = Column(Integer)
+    tokens_out = Column(Integer)
+    cost_usd = Column(Float)  # everything spent on this question, the background check included
+    thumbs = Column(Integer)  # 1 or -1
+    grounded = Column(Boolean)  # the background check's result; null if this answer wasn't sampled
 
 class SearchQuery(BaseModel):
     query: str
