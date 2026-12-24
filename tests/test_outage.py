@@ -23,7 +23,8 @@ UNAVAILABLE = {
 VECTORS = {"object": "list", "model": "m", "data": [{"object": "embedding", "index": 0, "embedding": [0.1] * 1536}],
            "usage": {"prompt_tokens": 5, "total_tokens": 5}}
 ANSWER = {"id": "x", "object": "chat.completion", "created": 0, "model": "m",
-          "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "No [1]."}}],
+          "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(
+              {"working": "", "settled": True, "answer": [{"text": "No.", "passages": [1]}], "nearest": [1]})}}],
           "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110}}
 
 
