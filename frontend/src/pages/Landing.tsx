@@ -53,7 +53,7 @@ export default function Landing() {
           <div className={`${css.wrap} ${css.endGrid}`}>
             <div>
               <h2 id="try">Ask it something yourself.</h2>
-              <p>Pick one of these, ask your own about seven real travel policies, or bring your own PDF.</p>
+              <p>Pick a question to see its answer, or ask your own.</p>
               {buttons}
             </div>
             <ul className={css.asks}>
