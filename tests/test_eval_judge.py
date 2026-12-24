@@ -172,12 +172,27 @@ def test_a_mark_that_is_not_0_or_1_is_an_error(results):
         score.hand_marks()
 
 
-def test_the_sample_is_the_same_each_time_and_even_over_types():
-    rows = [{"id": f"{run}{kind}{i}", "run": run, "type": kind} for run in ("dev", "test")
+def answered(real):
+    """Both splits in full; an answer is the fixed refusal unless real(row)."""
+    rows = [{"id": f"{run}{kind}{i}", "run": run, "type": kind, "refuse": kind == "refuse"} for run in ("dev", "test")
             for kind, n in score.cq.PER_SPLIT.items() for i in range(n)]
+    return [{**r, "answer": "Up to $500 [3]." if real(r) else sample.FIXED_REFUSAL} for r in rows]
+
+
+def test_over_20_real_answers_are_drawn_evenly_over_types():
+    rows = answered(lambda r: True)
     first = sample.pick(rows, 20)
     assert first == sample.pick(list(reversed(rows)), 20) and len({r["id"] for r in first}) == 20
     assert all(sum(r["type"] == kind for r in first) == 4 for kind in score.cq.PER_SPLIT)
+
+
+@pytest.mark.parametrize("more", [(), ("devexclusion0", "devexclusion1", "testrefuse0", "testrefuse1")])
+def test_every_real_answer_is_in_and_fixed_refusals_fill_up(more):
+    rows = answered(lambda r: r["type"] == "table" or r["id"] in more)
+    first = sample.pick(rows, 20)
+    assert first == sample.pick(list(reversed(rows)), 20) and len({r["id"] for r in first}) == 20
+    assert {r["id"] for r in rows if r["answer"] != sample.FIXED_REFUSAL} <= {r["id"] for r in first}
+    assert {r["refuse"] for r in first if r["answer"] == sample.FIXED_REFUSAL} == {True, False}
 
 
 def test_the_grading_page_holds_what_is_needed_and_no_hint():
