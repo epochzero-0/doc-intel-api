@@ -29,13 +29,28 @@ storage = make_storage()
 app = FastAPI(title="Doc Intel API")
 
 # CORS configuration
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with specific origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+DEFAULT_ORIGINS = "https://doc-intel-api.vercel.app,http://localhost:3000,http://localhost:5173"
+
+def allowed_origins(value: str | None) -> list[str]:
+    """ALLOWED_ORIGINS, comma-separated. Unset or blank means the live site and local development."""
+    # a browser sends an origin without the trailing slash
+    origins = [origin.strip().rstrip("/") for origin in (value or "").split(",")]
+    return [origin for origin in origins if origin] or allowed_origins(DEFAULT_ORIGINS)
+
+CORS = {
+    "allow_origins": allowed_origins(os.getenv("ALLOWED_ORIGINS")),
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+app.add_middleware(CORSMiddleware, **CORS)
+
+@app.exception_handler(Exception)
+async def unhandled_error(request, exc):
+    """Starlette sends this one from outside the middleware above, so it gets the CORS headers here. The
+    exception still goes on to the server's log."""
+    response = JSONResponse({"detail": "Something went wrong on the server. Try again."}, status_code=500)
+    return CORSMiddleware(response, **CORS)
 
 @app.exception_handler(Unavailable)
 async def openai_unavailable(request, exc):
