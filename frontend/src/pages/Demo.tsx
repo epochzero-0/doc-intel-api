@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/errors'
 import DemoTurnView from '../components/Demo/DemoTurnView'
 import { Button, ButtonLink } from '../components/ui/Button'
@@ -6,7 +7,7 @@ import Logo from '../components/ui/Logo'
 import Working from '../components/ui/Working'
 import { useDemo } from '../hooks/useDemo'
 import type { DemoTurn } from '../types'
-import { demoExamples } from './demoExamples'
+import { demoExamples, type DemoAsk } from './demoExamples'
 
 const MAX_LENGTH = 500
 
@@ -20,8 +21,11 @@ function announcement(turn: DemoTurn | undefined) {
 
 export default function Demo() {
   const { policies, turns, current, ask, retry, remaining, isWorking } = useDemo()
-  const [policyId, setPolicyId] = useState('')
-  const [question, setQuestion] = useState('')
+  const navigate = useNavigate()
+  const arrivedWith = useLocation().state as DemoAsk | null
+  const [policyId, setPolicyId] = useState(arrivedWith?.policy ?? '')
+  const [question, setQuestion] = useState(arrivedWith?.question ?? '')
+  const asked = useRef(false)
   const resultsRef = useRef<HTMLElement>(null)
 
   const list = policies.data ?? []
@@ -50,6 +54,14 @@ export default function Demo() {
     if (!text.trim() || !canAsk) return
     ask(policy, text.trim())
   }
+
+  // Once the policies are in, ask what the link carried, and drop it so a reload doesn't ask again.
+  useEffect(() => {
+    if (!arrivedWith || !policy || asked.current) return
+    asked.current = true
+    if (policy.id === arrivedWith.policy) ask(policy, arrivedWith.question)
+    navigate('/demo', { replace: true, state: null })
+  }, [arrivedWith, policy, ask, navigate])
 
   return (
     <div className="min-h-screen">

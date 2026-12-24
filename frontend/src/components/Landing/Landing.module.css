@@ -440,11 +440,54 @@
 }
 
 .end {
-  padding: 84px 0 92px;
+  padding: 130px 0 150px;
   border-top: 1px solid var(--line);
 }
-.end h2 {
-  margin-bottom: 26px;
+.endGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 64px;
+  align-items: center;
+}
+.end p {
+  margin: 20px 0 28px;
+  max-width: 36ch;
+  font-size: 18px;
+}
+.asks {
+  border-bottom: 1px solid var(--line);
+}
+.asks a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 24px 0;
+  border-top: 1px solid var(--line);
+}
+.asks small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.asks q {
+  font: 400 23px/1.42 var(--serif);
+  background: linear-gradient(var(--hl), var(--hl)) no-repeat 0 0 / 0 100%;
+  transition: background-size 450ms var(--ease);
+}
+.asks i {
+  font-style: normal;
+  font-size: 22px;
+  transition: transform 200ms var(--ease);
+}
+.asks a:hover q,
+.asks a:focus-visible q {
+  background-size: 100% 100%;
+}
+.asks a:hover i,
+.asks a:focus-visible i {
+  transform: translateX(6px);
 }
 
 @keyframes nudge {
@@ -562,7 +605,14 @@
     margin-top: 26px;
   }
   .end {
-    padding: 60px 0;
+    padding: 72px 0;
+  }
+  .endGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .asks q {
+    font-size: 20px;
   }
 }
 

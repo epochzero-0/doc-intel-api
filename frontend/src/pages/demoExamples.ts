@@ -1,3 +1,6 @@
+// What a link to /demo can carry in its router state: the demo asks it as it opens.
+export type DemoAsk = { policy: string; question: string }
+
 // Questions to try on /demo, by policy id. All come from eval/questions.jsonl. The last one for most policies is something
 // the policy doesn't answer.
 export const demoExamples: Record<string, string[]> = {

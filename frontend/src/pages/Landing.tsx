@@ -5,8 +5,15 @@ import Results from '../components/Landing/Results'
 import Story from '../components/Landing/Story'
 import css from '../components/Landing/Landing.module.css'
 import { useAuth } from '../hooks/useAuth'
+import { demoExamples, type DemoAsk } from './demoExamples'
 
 const REPO = 'https://github.com/epochzero-0/doc-intel-api'
+
+const ASK: { policy: string; name: string }[] = [
+  { policy: 'fwd', name: 'FWD Travel' },
+  { policy: 'sc', name: 'Standard Chartered card cover' },
+  { policy: 'amex', name: 'Amex My Travel Insurance' },
+]
 
 export default function Landing() {
   const { isAuthenticated } = useAuth()
@@ -43,9 +50,28 @@ export default function Landing() {
         <Story buttons={buttons} />
         <Results resultsUrl={`${REPO}/blob/main/RESULTS.md`} />
         <section className={css.end} aria-labelledby="try">
-          <div className={css.wrap}>
-            <h2 id="try">Ask it something yourself.</h2>
-            {buttons}
+          <div className={`${css.wrap} ${css.endGrid}`}>
+            <div>
+              <h2 id="try">Ask it something yourself.</h2>
+              <p>Pick one of these, ask your own about seven real travel policies, or bring your own PDF.</p>
+              {buttons}
+            </div>
+            <ul className={css.asks}>
+              {ASK.map(({ policy, name }) => {
+                const question = demoExamples[policy][0]
+                return (
+                  <li key={policy}>
+                    <Link to="/demo" state={{ policy, question } satisfies DemoAsk}>
+                      <span>
+                        <small>{name}</small>
+                        <q>{question}</q>
+                      </span>
+                      <i aria-hidden>→</i>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         </section>
       </main>
