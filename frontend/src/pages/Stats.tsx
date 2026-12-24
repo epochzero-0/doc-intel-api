@@ -6,25 +6,36 @@ import { reducedMotion } from '../hooks/useSize'
 
 const RESULTS = 'https://github.com/epochzero-0/doc-intel-api/blob/main/RESULTS.md'
 
-const VIEWS: { view: View; value: string; label: string; says: string }[] = [
-  { view: 'right', value: '32 of 40', label: 'answers right', says: 'The first version got 15.' },
+// `says` is the sentence above the dots, its middle part highlighted.
+const VIEWS: {
+  view: View
+  value: string
+  label: string
+  says: [string, string, string]
+}[] = [
+  {
+    view: 'right',
+    value: '32 of 40',
+    label: 'answers right',
+    says: ['The first version got 15. Now it gets ', '32 of 40 right', '.'],
+  },
   {
     view: 'skills',
     value: '5 skills',
     label: 'what it can do',
-    says: "Biggest gains: finding what isn't covered, and joining two parts of a document.",
+    says: ['It now ', "finds what isn't covered", ': 6 of 8 right, up from none.'],
   },
   {
     view: 'cost',
     value: 'US$0.92',
     label: 'per 1,000 questions',
-    says: 'A third of what the first version cost, with a smaller model.',
+    says: ['', 'A third of the cost', ' of the first version, with a smaller model.'],
   },
   {
     view: 'wait',
     value: '4.8 s',
     label: 'typical wait',
-    says: 'The first version took 1.4 s. The extra time goes mostly on finding the right passage.',
+    says: ['', 'About 3 seconds slower', ', mostly spent finding the right passage.'],
   },
 ]
 
@@ -61,6 +72,8 @@ export default function Stats() {
     choose(next)
     tabs.current[next]?.focus()
   }
+
+  const [before, point, after] = VIEWS[at].says
 
   return (
     <div className="min-h-screen">
@@ -112,7 +125,13 @@ export default function Stats() {
         </div>
 
         <div role="tabpanel" id="results" aria-labelledby={`tab-${VIEWS[at].view}`} className="pt-4">
-          <p className="mb-3 min-h-[3.5rem] text-lg sm:min-h-0">{VIEWS[at].says}</p>
+          <p className="mb-2 min-h-[4rem] font-serif text-2xl leading-8 sm:min-h-0">
+            {before}
+            <mark key={at} className="mark mark-sweep">
+              {point}
+            </mark>
+            {after}
+          </p>
           <div
             onPointerEnter={() => setHeld(true)}
             onPointerLeave={() => setHeld(false)}
@@ -122,9 +141,12 @@ export default function Stats() {
           </div>
         </div>
 
-        <p className="mt-6 border-t border-line pt-4 text-sm text-muted">
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
           40 questions about seven real travel policies, kept aside while I built it.{' '}
-          <a href={RESULTS} className="rounded-sm text-ink underline decoration-edge underline-offset-4 hover:decoration-ink">
+          <a
+            href={RESULTS}
+            className="rounded-sm text-ink underline decoration-edge underline-offset-4 hover:decoration-ink"
+          >
             Every score, and how it was marked
           </a>
         </p>
