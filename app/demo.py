@@ -115,7 +115,7 @@ def give_feedback(body: Feedback, db: Session = Depends(get_db)):
 
 # What /stats counts: a question that got an answer, a refusal or a server error. Not one a limit stopped,
 # nor one still being answered, nor a passages-only search, which has no answer.
-COUNTED = and_(Request.route != "search", or_(Request.status == 200, Request.status >= 500))
+COUNTED = and_(Request.route.notin_(["search", "mcp"]),or_(Request.status == 200, Request.status >= 500))
 
 
 def _count(condition):
