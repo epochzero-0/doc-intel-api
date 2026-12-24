@@ -2,14 +2,53 @@
 
 Written by `eval/report.py` from the logs in `runs/`. `python eval/report.py --verify` checks it.
 
-No finished runs yet.
+- **Correct:** the answer states every point a right answer must, and none it mustn't. For a question the document doesn't answer, correct is saying so.
+- **Grounded:** every claim is supported by the passage it cites.
+- **Recall@5:** the passages a right answer needs are in the first five found.
+- **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.
+- Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.
+- With 40 questions, a gap of one or two is not a difference.
+
+## Test questions
+
+| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-test | – | – | – | – | 15 of 30 | – |
+
+Correct by type of question:
+
+| Run | exclusion | condition | table | two-place | refuse |
+| --- | --- | --- | --- | --- | --- |
+| baseline-test | – | – | – | – | – |
+
+| Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-test | 1,427 | 2,252 | 2.94 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
+
+## Dev questions, used for tuning
+
+| Run | Correct | Grounded | Wrong answers given | Wrong refusals | Recall@5 | Right page |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-dev | – | – | – | – | 12 of 30 | – |
+
+Correct by type of question:
+
+| Run | exclusion | condition | table | two-place | refuse |
+| --- | --- | --- | --- | --- | --- |
+| baseline-dev | – | – | – | – | – |
+
+| Run | p50 ms | p95 ms | US$ per 1,000 questions | Models | Commit | Code hash |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline-dev | 1,438 | 2,024 | 3.01 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
 
 ## Spent on OpenAI
 
 | What | US$ |
 | --- | --- |
+| `baseline-dev.jsonl` | 0.1233 |
+| `baseline-test.jsonl` | 0.1175 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
 | `judge-trial-now.a1f1dac0.jsonl` | 0.0114 |
 | `trial-baseline.jsonl` | 0.0087 |
 | `trial-now.jsonl` | 0.0087 |
-| **All runs** | **0.0402** of 5.00 |
+| **All runs** | **0.2810** of 5.00 |
