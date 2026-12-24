@@ -5,6 +5,8 @@ React + Vite frontend for the Doc Intel API. Deployed on Vercel at https://doc-i
 ## Features
 
 - Landing page at `/`; the app at `/app`, behind login
+- Public demo at `/demo`, no login: pick a travel insurance policy, ask, and open the insurer's PDF at the cited page
+- Test results at `/stats`: what it gets right by kind of question, and the wait and cost of each of the 40 test questions
 - JWT login and registration
 - Upload PDF, DOCX or TXT; the library polls until each document is ready or failed
 - Answer mode: a written answer whose `[n]` citations open the passages it was written from
@@ -32,6 +34,17 @@ The app runs at http://localhost:3000.
 
 Without `.env`, the API URL comes from `<meta name="api-url">` in `index.html`, which is the production API.
 
+### The demo without a backend
+
+Put this in `.env.development.local` and run `npm run dev`:
+
+```
+VITE_API_URL=http://localhost:8000
+VITE_FAKE_API=1
+```
+
+`/demo` then answers from `src/api/demoFake.ts`, which holds the examples in [demo-api.md](../docs/demo-api.md). A question containing "cost" is refused; any other is answered. `/demo?fake=visitor_limit` and the other cases listed at the top of that file show each error and missing field. A production build leaves the fake data out, even with the variable set.
+
 ## Scripts
 
 | Command | What it does |
@@ -58,6 +71,9 @@ Vercel, with `frontend` as the root directory. Set `VITE_API_URL` to the CloudFr
 | DELETE | /documents/{id} | Delete a document |
 | POST | /documents/chat | Answer mode |
 | POST | /documents/search | Passages only mode |
+| GET | /demo/documents | The policies on `/demo` |
+| POST | /demo/chat | A demo question |
+| POST | /demo/feedback | Thumbs up or down on a demo answer |
 
 ## Project structure
 
@@ -66,14 +82,16 @@ src/
 ├── api/                  # Axios client and one module per API area
 ├── components/
 │   ├── Chat/             # ChatSection, AnswerText (citations and highlights)
+│   ├── Demo/             # A demo question with its answer, sources and thumbs
 │   ├── Layout/           # Sidebar (library), AuthLayout
 │   ├── Passages/         # Highlighted (query terms in a passage)
+│   ├── Stats/            # Dots (the 40 test questions, moved by each view), number formats
 │   ├── Upload/
 │   ├── ui/               # Button, Field, Logo, StatusPill, Working
 │   └── RetrievalInspector.tsx   # Passages panel
 ├── context/              # ChatProvider: the thread, ask/retry, saved history
-├── hooks/                # useAuth, useChat, useDocuments, useUpload
-├── pages/                # Landing, Login, Register, Dashboard
+├── hooks/                # useAuth, useChat, useDemo, useDocuments, useUpload
+├── pages/                # Landing (its example is in landingExample.ts), Demo, Stats, Login, Register, Dashboard
 ├── types/
 ├── App.tsx               # Routes
 └── main.tsx              # Entry point

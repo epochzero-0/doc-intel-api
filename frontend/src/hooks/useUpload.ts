@@ -6,6 +6,7 @@ import { errorMessage } from '../api/errors'
 import type { Document } from '../types'
 
 export const ACCEPTED = ['.pdf', '.docx', '.txt']
+const MAX_MB = 5 // the server's limit, in app/limits.py
 
 // Uploads a file, then polls GET /documents/{id}/status until it leaves 'processing'.
 export function useUpload() {
@@ -48,6 +49,11 @@ export function useUpload() {
     const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
     if (!ACCEPTED.includes(ext)) {
       toast.error(`${file.name} is not a PDF, DOCX or TXT file.`)
+      return
+    }
+    // Checked here too: the server stops reading a file this big, and a browser still sending it can miss the reply.
+    if (file.size > MAX_MB * 1024 * 1024) {
+      toast.error(`This file is over ${MAX_MB} MB.`)
       return
     }
     uploadMutation.mutate(file)

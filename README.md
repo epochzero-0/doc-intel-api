@@ -183,7 +183,7 @@ SELECT '[1,2,3]'::vector;
 From project root:
 
 ```bash
-& "C:\Users\gupta\AppData\Local\Programs\Python\Python314\python.exe" -m venv venv
+py -3 -m venv venv
 ```
 
 Activate:

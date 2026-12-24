@@ -92,6 +92,52 @@ export interface Turn {
   sources?: ChatSource[]
   status: 'working' | 'done' | 'error'
   error?: string
+  canRetry?: boolean
   // loaded from this browser's saved history, so it renders without the highlight sweep
   restored?: boolean
+}
+
+// Public demo types. The contract is docs/demo-api.md.
+export interface DemoPolicy {
+  id: string
+  title: string
+  publisher: string
+  pages: number
+  pdf_url: string
+}
+
+// `reason` can gain values, so it stays a plain string here.
+export interface DemoChunk {
+  id: number
+  document_id: number
+  chunk_index: number
+  content: string
+  reason: string
+  page: number | null
+  section: string | null
+}
+
+export interface DemoAnswer {
+  request_id: string
+  remaining_today: number
+  refused: boolean
+  answer: string
+  metadata: {
+    total_chunks_found: number
+    sources: ChatSource[]
+    chunks: DemoChunk[]
+  }
+}
+
+export type Thumbs = 1 | -1
+
+// Each question keeps the policy it was asked about, so changing the policy leaves earlier answers alone.
+export interface DemoTurn {
+  id: number
+  query: string
+  policy: DemoPolicy
+  status: 'working' | 'done' | 'error'
+  result?: DemoAnswer
+  error?: string
+  canRetry?: boolean
 }

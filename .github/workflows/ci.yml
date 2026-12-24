@@ -27,6 +27,8 @@ jobs:
       TEST_DATABASE_URL: postgresql://test:test@localhost:5432/test
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # eval/gate.py compares the code with the commit that was scored
 
       - uses: actions/setup-python@v6
         with:
@@ -40,6 +42,11 @@ jobs:
       # Includes the forged-token and cross-tenant isolation tests.
       - name: Test
         run: pytest -q
+
+      # Fails if the code that reads, searches and answers changed since it was scored, or scored below eval/floor.json.
+      # Reads the committed logs only: no key, no documents.
+      - name: Answers re-scored
+        run: python eval/gate.py
 
   deploy:
     needs: test

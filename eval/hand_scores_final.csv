@@ -1,0 +1,11 @@
+id,run,correct,grounded,note
+q079,final-dev,1,1,
+q053,final-dev,1,1,
+q017,final-dev,1,1,
+q063,final-dev,0,1,never gives the mental disorders exclusion
+q005,final-dev,0,0,says $450 is the most payable; the policy's maximum is $500 and no passage says $450
+q065,final-dev,1,1,
+q025,final-dev,1,1,
+q021,final-dev,1,0,second sentence misreads [4]: that item is about data stored on the device
+q031,final-dev,1,1,
+q035,final-dev,1,1,

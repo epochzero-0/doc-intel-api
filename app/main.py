@@ -1,19 +1,26 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
-from app import models, schemas, auth
-from app.dependencies import get_current_user 
+from app import models, schemas, auth, demo, limits, uploads
+from app.chat import answer_question
+from app.dependencies import get_current_user
+from app.openai_client import Unavailable, question_clock, record_calls
+from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
+import asyncio
 import logging
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import UploadFile, File
-from app.processing.embedder import chunk_text, get_embedding
-from app.processing.parser import extract_text
-from app.processing.search import find_relevant_chunks, generate_answer, select_context
+from app.processing import embedder
+from app.processing.embedder import get_embedding, make_passages
+from app.processing.parser import read_blocks
+from app.processing.search import find_relevant_chunks
 from app.storage import make_storage
 from fastapi import BackgroundTasks
 
@@ -25,24 +32,62 @@ storage = make_storage()
 app = FastAPI(title="Doc Intel API")
 
 # CORS configuration
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with specific origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+DEFAULT_ORIGINS = "https://doc-intel-api.vercel.app,http://localhost:3000,http://localhost:5173"
+
+def allowed_origins(value: str | None) -> list[str]:
+    """ALLOWED_ORIGINS, comma-separated. Unset or blank means the live site and local development."""
+    # a browser sends an origin without the trailing slash
+    origins = [origin.strip().rstrip("/") for origin in (value or "").split(",")]
+    return [origin for origin in origins if origin] or allowed_origins(DEFAULT_ORIGINS)
+
+CORS = {
+    "allow_origins": allowed_origins(os.getenv("ALLOWED_ORIGINS")),
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+app.add_middleware(uploads.BodyLimit)
+app.add_middleware(CORSMiddleware, **CORS)  # the last one added is outermost, so a refused body gets the headers too
+
+@app.exception_handler(Exception)
+async def unhandled_error(request, exc):
+    """Starlette sends this one from outside the middleware above, so it gets the CORS headers here. The
+    exception still goes on to the server's log."""
+    response = JSONResponse({"detail": "Something went wrong on the server. Try again."}, status_code=500)
+    return CORSMiddleware(response, **CORS)
+
+@app.exception_handler(Unavailable)
+async def openai_unavailable(request, exc):
+    detail = "The answer service isn't responding. Try again in a minute."
+    return JSONResponse({"code": "answer_unavailable", "detail": detail}, status_code=503)
+
+@app.exception_handler(limits.Refused)
+async def refused(request, exc):
+    return JSONResponse({"code": exc.code, "detail": exc.detail}, status_code=exc.status_code)
 
 @app.get("/")
 def home():
     return {"message": "Welcome to the Doc Intel API. Go to /docs for the UI."}
 
+ADDED_COLUMNS = [
+    ("documents", "storage_key", "VARCHAR"),
+    ("chunks", "page_start", "INTEGER"),
+    ("chunks", "page_end", "INTEGER"),
+    ("chunks", "section", "VARCHAR"),
+]
+
 @app.on_event("startup")
 def startup_event():
-    Base.metadata.create_all(bind=engine)
-    # create_all doesn't add columns to an existing table
     with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_key VARCHAR"))
+        # Each server worker runs this. Without the lock, two of them creating the same new table
+        # at once makes one fail to start.
+        conn.execute(text("SELECT pg_advisory_xact_lock(463001)"))
+        Base.metadata.create_all(bind=conn)
+        # create_all doesn't add columns to an existing table. ALTER TABLE waits for every question being answered, and
+        # new ones wait behind it, even with IF NOT EXISTS and nothing to add: so it runs only for a missing column.
+        for table, column, kind in ADDED_COLUMNS:
+            if column not in {c["name"] for c in inspect(conn).get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {kind}"))
 
 @app.post("/auth/register", response_model=schemas.UserOut)
 def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
@@ -54,7 +99,8 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
     # 2. hash the password
     hashed_pwd = auth.hash_password(user_data.password)
     
-    # 3. create new user object
+    # 3. create new user object, unless today's new accounts are used up
+    limits.check_registrations(db)
     new_user = models.User(email=user_data.email, password_hash=hashed_pwd)
     
     # 4. save to postgres
@@ -88,14 +134,20 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
 from app.database import SessionLocal # import your session maker
+
+def get_embeddings(texts: list[str]) -> list[list[float]]:
+    """What process_document_task calls."""
+    uploads.check_passages(texts)
+    return embedder.get_embeddings(texts)
+
 def process_document_task(doc_id: int, storage_key: str):
     # create a fresh database session for this background thread
     db = SessionLocal()
     try:
         with storage.local_copy(storage_key) as file_path:
-            raw_text = extract_text(file_path)
+            passages = make_passages(read_blocks(file_path))
 
-        if not raw_text or raw_text.startswith("Unsupported"):
+        if not passages:
             storage.delete(storage_key)
             doc = db.query(models.Document).filter(models.Document.id == doc_id).first()
             if doc:
@@ -104,20 +156,18 @@ def process_document_task(doc_id: int, storage_key: str):
             log.warning("doc %s: no extractable text, marked failed", doc_id)
             return
 
-        # 5. break into chunks
-        chunks = chunk_text(raw_text)
-
-        # 7. Generate Embeddings and Save Chunks
-        log.info("doc %s: embedding %d chunks", doc_id, len(chunks))
-        for i, chunk_content in enumerate(chunks):
-            vector = get_embedding(chunk_content)
-            new_chunk = models.Chunk(
+        log.info("doc %s: embedding %d passages", doc_id, len(passages))
+        vectors = get_embeddings([p.content for p in passages])
+        for i, (passage, vector) in enumerate(zip(passages, vectors, strict=True)):
+            db.add(models.Chunk(
                 document_id=doc_id,
-                content=chunk_content,
+                content=passage.content,
                 chunk_index=i,
-                embedding=vector
-            )
-            db.add(new_chunk)
+                embedding=vector,
+                page_start=passage.page_start,
+                page_end=passage.page_end,
+                section=passage.section,
+            ))
         
         # NEW: Update the status to completed
         doc = db.query(models.Document).filter(models.Document.id == doc_id).first()
@@ -138,35 +188,51 @@ def process_document_task(doc_id: int, storage_key: str):
         db.close() # always close your session
 
 
+# One document is read at a time in each server process, in the order they came. The rest stay "processing".
+reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="reader")
+
+def read_document(doc_id: int, storage_key: str, row_id: int):
+    """Reads it, then puts what that cost in the upload's row."""
+    with record_calls() as calls:
+        process_document_task(doc_id, storage_key)
+    with SessionLocal() as db:
+        limits.finish_upload(db, row_id, status=200, cost_usd=sum(c.cost_usd for c in calls))
+
+async def read_in_turn(*args):
+    # waiting here holds no thread of the pool the routes run in
+    await asyncio.wrap_future(reader.submit(read_document, *args))
+
 def safe_extension(filename: str | None) -> str:
     ext = os.path.splitext((filename or "").replace("\\", "/").rsplit("/", 1)[-1])[1].lower()
     return ext if re.fullmatch(r"\.[a-z0-9]{1,10}", ext) else ""
 
 @app.post("/documents/upload", response_model=schemas.DocumentOut)
-async def upload_document(
-    background_tasks: BackgroundTasks, # 
+def upload_document(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...), 
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
     # the client's filename never reaches the filesystem; only its extension does,
     # because the parser picks a reader by extension
-    storage_key = f"{current_user.id}/{uuid.uuid4().hex}{safe_extension(file.filename)}"
-    storage.save(storage_key, file.file)
-
-    new_doc = models.Document(
-        filename=file.filename,
-        storage_key=storage_key,
-        user_id=current_user.id
-    )
-    db.add(new_doc)
-    db.commit()
+    extension = safe_extension(file.filename)
+    uploads.check_file(file.file, extension)
+    storage_key = f"{current_user.id}/{uuid.uuid4().hex}{extension}"
+    new_doc, row_id = limits.take_upload(db, user=current_user, filename=file.filename, storage_key=storage_key)
+    try:
+        storage.save(storage_key, file.file)
+    except Exception:
+        db.delete(new_doc)
+        limits.finish_upload(db, row_id, status=500, cost_usd=0.0)
+        raise
     db.refresh(new_doc)
+    accepted = schemas.DocumentOut.model_validate(new_doc)
 
-    # new: trigger the background worker
-    background_tasks.add_task(process_document_task, new_doc.id, storage_key)
-
-    return new_doc
+    background_tasks.add_task(read_in_turn, new_doc.id, storage_key, row_id)
+    # FastAPI lets go of these two only after the background task, which may wait a while for its turn
+    file.file.close()
+    db.close()
+    return accepted
 
 @app.get("/documents", response_model=list[schemas.DocumentOut])
 def get_my_documents(
@@ -176,24 +242,29 @@ def get_my_documents(
     # only return documents belonging to the logged-in user
     return db.query(models.Document).filter(models.Document.user_id == current_user.id).all()
 
-@app.post("/documents/search", response_model=list[schemas.SearchResult])
+@app.post("/documents/search", response_model=list[schemas.SearchResult], dependencies=[Depends(question_clock)])
 def search_documents(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # 1. turn the user's question into a vector
-    query_vector = get_embedding(search_data.query)
-    
-    # 2. find the most relevant chunks in the database
-    relevant_chunks = find_relevant_chunks(
-        db, 
-        query_vector, 
-        user_id=current_user.id, 
-        limit=search_data.limit
-    )
-    
-    return relevant_chunks
+    user_id = current_user.id
+    limits.check_question(search_data.query)
+    row_id = limits.take_account_question(db, user=current_user, route="search", document_id=search_data.document_id)
+    with log_request(db, route="search", row_id=row_id):
+        # 1. turn the user's question into a vector
+        query_vector = get_embedding(search_data.query)
+
+        # 2. find the most relevant chunks in the database
+        relevant_chunks = find_relevant_chunks(
+            db,
+            query_vector,
+            user_id=user_id,
+            limit=search_data.limit
+        )
+        # copied out here: writing the log row ends the transaction, and each chunk would be read again
+        return [{"content": c.content, "document_id": c.document_id, "chunk_index": c.chunk_index}
+                for c in relevant_chunks]
 
 @app.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
@@ -240,50 +311,19 @@ def get_document_status(
         "status": doc.status
     }
 
-@app.post("/documents/chat")
+@app.post("/documents/chat", dependencies=[Depends(question_clock)])
 def chat_with_docs(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # 1. get the vector and pick the chunks to answer from
-    query_vector = get_embedding(search_data.query)
-    picked = select_context(
-        db,
-        query_vector,
-        user_id=current_user.id,
-        doc_id=search_data.document_id
-    )
-    chunks = [c for c, _ in picked]
+    user_id = current_user.id
+    limits.check_question(search_data.query)
+    # the row holds numbers only: the question's text is never stored for a signed-in user
+    row_id = limits.take_account_question(db, user=current_user, route="chat", document_id=search_data.document_id)
+    with log_request(db, route="chat", row_id=row_id) as entry:
+        entry.result = answer_question(db, search_data.query, user_id=user_id, doc_id=search_data.document_id)
+    return entry.result
 
-    if not chunks:
-        return {"answer": "I couldn't find any relevant information in your documents.", "metadata": {"total_chunks_found": 0, "sources": [], "chunks": []}}
-        
-    # 2. generate AI Answer with Citations
-    answer = generate_answer(search_data.query, chunks)
-    
-    # 3. STRUCTURE THE METADATA
-    # using a dictionary to ensure we only list each file once
-    unique_sources = {}
-    for c in chunks:
-        if c.document_id not in unique_sources:
-            unique_sources[c.document_id] = c.document.filename
 
-    # formatting
-    source_metadata = [
-        {"document_id": doc_id, "filename": fname} 
-        for doc_id, fname in unique_sources.items()
-    ]
-    
-    return {
-        "answer": answer,
-        "metadata": {
-            "total_chunks_found": len(chunks),
-            "sources": source_metadata,
-            # exactly what the model saw; citation [n] is chunks[n-1]
-            "chunks": [
-                {"document_id": c.document_id, "chunk_index": c.chunk_index, "content": c.content, "reason": reason}
-                for c, reason in picked
-            ]
-        }
-    }
+app.include_router(demo.router)

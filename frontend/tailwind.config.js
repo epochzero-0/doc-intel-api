@@ -63,12 +63,14 @@ export default {
       keyframes: {
         sweep: { from: { backgroundSize: '0% 100%' }, to: { backgroundSize: '100% 100%' } },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        fill: { from: { transform: 'scaleX(0)' } },
         pulse: { '50%': { opacity: '0.35' } },
       },
       animation: {
         // `backwards`, not `both`: once done, the mark drops to its plain background, which re-wraps correctly.
         sweep: 'sweep 450ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards',
         'fade-in': 'fade-in 150ms ease-out both',
+        fill: 'fill 5s linear',
         pulse: 'pulse 1.6s ease-in-out infinite',
       },
     },
