@@ -72,6 +72,20 @@ def test_the_first_run_registers_and_uploads_the_demo_documents(run, client):
         ("singtel.pdf", "completed"), ("etiqa.pdf", "completed")]
 
 
+def test_register_only_makes_the_account_and_uploads_nothing(run):
+    code, out = run("--register-only")
+    assert code == 0 and "the account is yours" in out and stored() == []
+    assert run("--register-only")[0] == 0  # again is fine
+    code, out = run()
+    assert code == 0 and "2 of 2 ready" in out
+
+
+def test_register_only_fails_if_someone_else_has_the_account(run, client):
+    client.post("/auth/register", json={"email": EMAIL, "password": "someone-elses"})
+    code, out = run("--register-only")
+    assert code == 1 and "login refused" in out and "is yours" not in out
+
+
 def test_without_register_no_account_is_made(run, client):
     code, out = run()
     assert code == 1 and "--register" in out
