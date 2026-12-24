@@ -1,7 +1,7 @@
 """Compare ways of searching by where the right passage lands. Dev questions only, and no answers written.
 
     python eval/searching.py --name search-dev                         every variant
-    python eval/searching.py --name trial-x --variants base,keyword    some of them
+    python eval/searching.py --name trial-x --variants "+ fill;+ keyword"    some of them
 
 Each row of runs/<name>.jsonl is one question under one variant: for each place in its gold, the rank of the first passage
 holding it among those select_context gives (None: not given), what the search took, and what it cost. The scooter question
@@ -34,6 +34,12 @@ VARIANTS = {
     "all but reword": ("+ rerank", "fill keyword rerank", {}),
     "rerank reads 20": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 20}),
     "rerank reads 40": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 40}),
+    # Once the calls that don't need each other ran at once. All but the last ran on the commit in their log, where the
+    # rewordings were searched by vector too: "at once, keyword only" won, and the code for the others is gone.
+    "at once": (None, "fill keyword reword rerank", {}),
+    "at once, keyword only": ("at once", "fill keyword reword rerank", {}),
+    "at once, reads 20": ("at once", "fill keyword reword rerank", {"RERANK_DEPTH": 20}),
+    "one keyword query": (None, "fill keyword reword rerank", {}),
 }
 
 
@@ -50,7 +56,7 @@ def found(row: dict, top: int = TOP) -> bool:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", required=True)
-    parser.add_argument("--variants", default=",".join(VARIANTS))
+    parser.add_argument("--variants", default=";".join(VARIANTS), help="separated by semicolons")
     args = parser.parse_args(argv)
     dirty = bool(git(ROOT, "status", "--porcelain", "--", "app"))
     if dirty and not args.name.startswith(TRIAL):
@@ -72,11 +78,8 @@ def main(argv=None) -> int:
                 count = copy.load(doc)
             log.add({"kind": "load", "doc": doc, "passages": count, **usage(calls)})
     ids = {doc: copy.loaded(doc) for doc in docs}
-    with copy.openai.record_calls() as calls:
-        vectors = {text: copy.embedder.get_embedding(text) for text in dict.fromkeys(q["question"] for q in asked)}
-    log.add({"kind": "embedded", **usage(calls)})
 
-    for name in args.variants.split(","):
+    for name in args.variants.split(";"):
         _, on, constants = VARIANTS[name]
         done = {r["id"] for r in log.of("search") if r["variant"] == name}
         steps = search.Steps(**{step: True for step in on.split()})
@@ -90,7 +93,9 @@ def main(argv=None) -> int:
                 continue
             with copy.main.SessionLocal() as db, copy.openai.record_calls() as calls:
                 start = time.perf_counter()
-                picked = search.select_context(db, vectors[q["question"]], copy.user_id, ids[q["doc"]], q["question"], steps)
+                wordings = search.start_rewording(q["question"], steps)  # in the order app/chat.py does it
+                picked = search.select_context(db, copy.embedder.get_embedding(q["question"]), copy.user_id, ids[q["doc"]],
+                                               q["question"], steps, wordings)
                 ms = round((time.perf_counter() - start) * 1000)
                 texts = [c.content for c, _ in picked]
             log.add({"kind": "search", "variant": name, "id": q["id"], "doc": q["doc"],

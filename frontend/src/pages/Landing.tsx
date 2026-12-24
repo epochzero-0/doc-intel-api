@@ -14,7 +14,7 @@ const steps = [
   },
   {
     title: 'Search',
-    body: 'Your question is searched as you typed it, and again in the words a formal document would use, so "scooter" can find "motorcycling". Each search goes by meaning and by keyword, in Postgres.',
+    body: 'Your question is searched as you typed it, by meaning and by keyword. A small model also rewrites it in the words a formal document would use, so "scooter" can find "motorcycling".',
   },
   {
     title: 'Sort',

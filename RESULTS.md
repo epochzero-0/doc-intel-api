@@ -88,7 +88,7 @@ Compared on the dev questions the documents answer, by recall@5 alone, with no a
 
 ## Ways to search
 
-Compared on the dev questions the documents answer, by where the right passages land, with no answers written. Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the same search can move by a question or two. The app does all four, and gives the answering model seven passages: the document's first two and the five best matches. The costs here leave out OpenAI's charge for writing its prompt cache, at most a quarter more on what the small model reads; the runs above include it.
+Compared on the dev questions the documents answer, by where the right passages land, with no answers written. Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the same search can move by a question or two. The app does all four, and gives the answering model seven passages: the document's first two and the five best matches. `search-dev` ran one call after another. Its times leave out embedding the question, about 0.4 s, and its costs leave out OpenAI's charge for writing its prompt cache, at most a quarter more on what the small model reads. Every other log here includes both.
 
 The scooter question ("I rented a scooter in Bali and crashed. Does my travel insurance pay?") isn't one of the 40. Its column is the place of the motorcycling rule for DirectAsia, Etiqa and Singtel.
 
@@ -107,6 +107,20 @@ The scooter question ("I rented a scooter in Bali and crashed. Does my travel in
 | all but reword: without the rewording | + rerank | 25 of 30 | 27 of 30 | 0 | 2 (q015, q033) | not found, not found, not found | 1,310 | 1,759 | 0.47 |
 | rerank reads 20: re-ranking the best 20 | + rerank | 26 of 30 | 26 of 30 | 1 (q063) | 2 (q033, q055) | 5, 3, 3 | 3,515 | 3,911 | 0.39 |
 | rerank reads 40: re-ranking the best 40 | + rerank | 27 of 30 | 29 of 30 | 1 (q063) | 1 (q033) | 4, 3, 3 | 3,399 | 3,907 | 0.65 |
+
+`wait-dev`, commit `30b6c54`:
+
+| Search | Against | Recall@5 | Recall@6 | Recall@5: fixed | Recall@5: broken | Scooter rule | Search p50 ms | Search p95 ms | Search US$ per 1,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| at once: all four, with the question embedded and searched while it is reworded | – | 25 of 30 | 28 of 30 | – | – | 5, 3, 3 | 3,269 | 5,022 | 0.64 |
+| at once, keyword only: the rewordings searched by keyword and not by vector | at once | 26 of 30 | 29 of 30 | 2 (q023, q063) | 1 (q013) | 6, 4, 3 | 2,597 | 3,134 | 0.66 |
+| at once, reads 20: re-ranking the best 20 | at once | 25 of 30 | 26 of 30 | 1 (q033) | 1 (q055) | 6, 3, 3 | 3,133 | 3,666 | 0.47 |
+
+`wait-final-dev`, commit `faf8d39`:
+
+| Search | Against | Recall@5 | Recall@6 | Recall@5: fixed | Recall@5: broken | Scooter rule | Search p50 ms | Search p95 ms | Search US$ per 1,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| one keyword query: what the app does: the rewordings by keyword only, in one query with the question | – | 25 of 30 | 25 of 30 | – | – | 7, 6, not found | 2,651 | 4,527 | 0.62 |
 
 ## Checking the judge
 
@@ -171,5 +185,7 @@ Answers where they differ: 2 (q053, q071).
 | `trial-prompt7.jsonl` | 0.0143 |
 | `trial-search-1.jsonl` | 0.0696 |
 | `trial-search-2.jsonl` | 0.0375 |
+| `wait-dev.jsonl` | 0.0587 |
+| `wait-final-dev.jsonl` | 0.0206 |
 | Checks of the answer prompt on 24 Dec, the same question asked several times, not logged | about 0.14, estimate |
-| **All runs and the estimates** | **3.4479** of 5.00 |
+| **All runs and the estimates** | **3.5271** of 5.00 |

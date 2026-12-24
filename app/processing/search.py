@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 from app import models
 from app.openai_client import Unavailable, chat
 from app.processing.fulltext import keyword_ids
-from app.processing.small_model import embed_wordings, rerank, reword
+from app.processing.small_model import in_background, rerank, reword
 
 def find_relevant_chunks(db: Session, query_vector: list, user_id: int, doc_id: int = None, limit: int = 3):
     query = db.query(models.Chunk).join(models.Document).filter(
@@ -52,11 +52,20 @@ class Steps:
     eval/searching.py scores them one at a time."""
     fill: bool = False  # an opening passage doesn't use up a match's place
     keyword: bool = False  # Postgres full-text search as well
-    reword: bool = False  # search again with the question in a formal document's words
+    reword: bool = False  # and the keyword search again with the question in a formal document's words
     rerank: bool = False  # a small model puts the best RERANK_DEPTH in order
 
 
 STEPS = Steps(fill=True, keyword=True, reword=True, rerank=True)
+
+
+def nearest_ids(db: Session, query_vector: list, user_id: int, doc_id: int | None, limit: int) -> list[int]:
+    """The ids find_relevant_chunks would give, without reading each passage's text and vector."""
+    query = db.query(models.Chunk.id).join(models.Document).filter(
+        models.Document.user_id == user_id, models.Document.status == "completed")
+    if doc_id:
+        query = query.filter(models.Chunk.document_id == doc_id)
+    return [row.id for row in query.order_by(models.Chunk.embedding.cosine_distance(query_vector)).limit(limit)]
 
 
 def merge_ranks(rankings: list[list[int]]) -> list[int]:
@@ -69,37 +78,38 @@ def merge_ranks(rankings: list[list[int]]) -> list[int]:
 
 
 def ranked_chunks(db: Session, query_vector: list, user_id: int, doc_id: int | None, question: str, steps: Steps,
-                  skip: set[int] = frozenset()):
-    """Every passage found but the ones in skip, best first."""
-    wordings = reword(question) if steps.reword else []
-    found, rankings = {}, []
-    for vector in [query_vector, *embed_wordings(wordings)]:
-        chunks = find_relevant_chunks(db, vector, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH)
-        found.update((c.id, c) for c in chunks)
-        rankings.append([c.id for c in chunks])
+                  skip: set[int] = frozenset(), wordings=None):
+    """The best RERANK_DEPTH passages found, leaving out the ones in skip, best first. The database is read while OpenAI
+    works, always from this thread: a session can't be shared."""
+    wordings = wordings or start_rewording(question, steps)
+    rankings = [nearest_ids(db, query_vector, user_id, doc_id, LIST_DEPTH)]
+    texts = [question, *wordings()]
     if steps.keyword:
-        rankings += [keyword_ids(db, words, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH)
-                     for words in [question, *wordings]]
-    missing = {i for ranking in rankings for i in ranking} - found.keys()
-    found.update((c.id, c) for c in db.query(models.Chunk).filter(models.Chunk.id.in_(missing)))
-    ranked = [found[i] for i in merge_ranks(rankings) if i not in skip]
-    if steps.rerank:
-        top = ranked[:RERANK_DEPTH]
-        ranked = [top[i] for i in rerank(question, [c.content for c in top])] + ranked[RERANK_DEPTH:]
-    return ranked
+        rankings += keyword_ids(db, texts, user_id, doc_id, LIST_DEPTH)
+
+    ids = [i for i in merge_ranks(rankings) if i not in skip][:RERANK_DEPTH]
+    found = {c.id: c for c in db.query(models.Chunk).options(defer(models.Chunk.embedding)).filter(models.Chunk.id.in_(ids))}
+    ranked = [found[i] for i in ids if i in found]  # a document can be deleted in between
+    return [ranked[i] for i in rerank(question, [c.content for c in ranked])] if steps.rerank else ranked
+
+
+def start_rewording(question: str, steps: Steps = None):
+    """Has the question reworded while the caller does something else. Give the result to select_context as wordings."""
+    return in_background(lambda: reword(question)) if (steps or STEPS).reword else lambda: []
 
 
 def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = None, question: str = None,
-                   steps: Steps = None):
+                   steps: Steps = None, wordings=None):
     """Chunks to answer from, in the order they are numbered for citations, each tagged with why
     it was picked. A question about one document gets that document's opening chunks first.
-    Without the question's text, only the vector search runs."""
+    Without the question's text, only the vector search runs. wordings is what start_rewording gave, if the caller
+    started it before embedding the question; otherwise it starts here."""
     steps = STEPS if steps is None else steps
     openers = opening_chunks(db, user_id, doc_id) if doc_id else []
     opener_ids = {c.id for c in openers}
     if question and steps != Steps():
         matched = ranked_chunks(db, query_vector, user_id, doc_id, question, steps,
-                                skip=opener_ids if steps.fill else frozenset())[:KEPT_CHUNKS]
+                                skip=opener_ids if steps.fill else frozenset(), wordings=wordings)[:KEPT_CHUNKS]
     else:
         matched = find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=MATCHED_CHUNKS)
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
