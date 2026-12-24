@@ -22,6 +22,7 @@ BUILD.md
 PROGRESS.md
 CLAUDE.md
 story.md
+DEPLOY.md
 eval/review*.md
 
 # Third-party documents, downloaded by scripts/fetch_corpus.py

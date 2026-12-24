@@ -1,334 +1,153 @@
-# Doc-Intel
+# Doc Intel
 
-Doc‑Intel is a production-oriented Retrieval‑Augmented Generation (RAG) platform.
-This repository contains a FastAPI backend (document ingestion, embeddings, semantic search) and a React + Vite frontend (landing page, chat with citations, passages panel).
+Ask any long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
+settle it, it tells you.
 
----
+**Tested with 40 questions on seven real insurance policies, it got 32 right. My first version got 15.**
 
-**Quick highlights (what you can do in the frontend)**
+| | First version | Now |
+|---|---|---|
+| Reading the PDF | Cuts it into equal pieces, even in the middle of a sentence | Keeps each paragraph or list item with its heading and page |
+| Searching | By meaning, using only your words | By meaning and by keyword, and in the document's words too: "scooter" finds "motorcycling" |
+| Answering | GPT-4o reads the closest pieces and answers | A smaller model first works out which parts apply to your situation, then answers |
+| **Right, out of 40** | 15 | **32** |
+| Cost of 1,000 questions | US$2.94 | US$0.92 |
 
-- Register / Login users (JWT)
-- Upload documents (PDF / DOCX / TXT) — background processing with status polling
-- Chat with uploaded documents (RAG); each citation opens the passage it came from
-- Search without a model call (Passages only mode)
-- Per-document usage counts in `localStorage` (times used in an answer, last used)
+**[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
+[See the results](https://doc-intel-api.vercel.app/stats) · [Use it from your AI assistant](#use-it-from-your-ai-assistant)
 
----
+![A question about commuting costs, the one page of a 62-page tax guide that settles it, the sentence, and the answer](docs/demo.gif)
 
-**Repository layout (important files)**
+*A 62-page US tax guide, the line that settles the question, and the answer.*
 
-- `app/` — FastAPI backend
-  - `main.py` — routes, background tasks, document upload
-  - `processing/` — `embedder.py`, `parser.py`, `search.py`
-- `frontend/` — React + Vite app
-  - `src/pages/` — `Landing.tsx` (`/`), `Login.tsx`, `Register.tsx`, `Dashboard.tsx` (`/app`, the app shell)
-  - `src/components/` — `Chat/`, `Layout/Sidebar.tsx`, `RetrievalInspector.tsx` (passages panel), `Upload/`, `ui/`
-  - `src/context/ChatProvider.tsx` — the thread, ask/retry, and the calls to `/documents/chat` and `/documents/search`
+More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what went wrong on the way](CHALLENGES.md) ·
+[how it works, where it runs and what it costs](docs/architecture.md)
 
----
+## Not only for insurance
 
-## Run locally
+It takes PDF, Word and text files on any subject. A scanned PDF has to have text in it, not only pictures of pages. Nothing in
+the code that reads, searches and answers is about one subject.
 
-Prerequisites
+I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
+scooter in Bali and crashed, does this pay?" and it never says scooter. It says motorcycling, as item 14 of a list, and the
+sentence saying the list isn't covered is on the page before.
 
-- Python 3.10+
-- Node 18+ / npm
-- PostgreSQL (with `pgvector` extension) for production-like testing
+To check that it hadn't only learned insurance, I also gave it a US tax guide it was never tuned on. It got 12 of 15 right, and the
+first version got 6.
 
-1) Backend
+## Use it from your AI assistant
+
+Doc Intel is also an MCP server. MCP is the open standard for giving an AI assistant tools. Add this address to any
+assistant that takes MCP servers by address. There's no sign-in:
+
+```
+https://d2lsz7byx8f9wk.cloudfront.net/mcp
+```
+
+Then ask about the tax guide or any of the policies. The assistant searches them through Doc Intel, writes the answer itself, and
+links to the page. The scores here are for Doc Intel's own answers, not for what an assistant writes.
+
+[How to add it](docs/mcp.md)
+
+## How it works
+
+1. **Read the file.** Every passage keeps its page, its heading, its table's column names, and the sentence that introduced its
+   list. "14. Motorcycling" is stored together with "This policy does not cover".
+2. **Reword the question.** A small model rewrites it in the words a formal document would use, so "scooter" also searches for
+   "motorcycle".
+3. **Search two ways.** By meaning and by keyword, merged into one list.
+4. **Pick the passages.** The small model reads the best 30 and keeps five.
+5. **Answer.** The model first decides, rule by rule, whether it covers what the person described: is a scooter a motorcycle? Then
+   it answers, and links each sentence to its passage. If the passages don't settle it, it says what's missing.
+
+Picking the passages (step 4) made the biggest difference. Out of 30 practice questions, the passages needed were found for 19
+without it and 27 with it.
+
+## How it was tested
+
+80 questions about seven travel policies, each checked against the policy. Eleven come from real complaints to the UK's
+Financial Ombudsman, which settles disputes with insurers. I used 40 for practice while building. The other 40 were the test, and
+each version took it once.
+
+| 40 test questions | First version (basic search + GPT-4o) | Now |
+|---|---|---|
+| Right | 15 | **32** |
+| When the policy has the answer: right | 5 of 30 | **22 of 30** |
+| When the policy has the answer: said it couldn't tell | 25 of 30 | **5 of 30** |
+| When the policy has no answer: said so | 10 of 10 | 10 of 10 |
+
+The first version said "I can't tell" to almost everything. That was the right answer for the 10 questions the policy doesn't
+cover, and those are 10 of its 15.
+
+A second AI model marked the answers against [written rules](eval/rubric.md). I marked 20 by hand to check it, and it agreed on
+18. The costs are from the logs of the same runs. All of it is in [`RESULTS.md`](RESULTS.md).
+
+## What it still gets wrong
+
+- **5 of the 30** answerable questions get "couldn't tell". In two of them, search missed a passage it needed.
+- **3 of the 30** get a wrong or incomplete answer. The worst one is confident: asked about a trip to Japan, it gave a medical
+  limit and never said that the policy only covers Thailand, Malaysia and Indonesia.
+- **6 of the 40** answers make a claim that the passage they cite doesn't fully support. The first version had none, because it
+  hardly answered.
+- **Scanned PDFs** with no text in them can't be read.
+
+It says what a document says. Whether a claim gets paid is the insurer's decision.
+
+## Run it
+
+Python 3.12, Node 18 or newer, Docker, and an OpenAI key.
 
 ```bash
-cd <repo-root>
+docker run -d --name docintel-db -p 5432:5432 \
+  -e POSTGRES_USER=docintel -e POSTGRES_PASSWORD=docintel -e POSTGRES_DB=docintel pgvector/pgvector:pg16
+docker exec docintel-db psql -U docintel -d docintel -c "CREATE EXTENSION vector"
+
 python -m venv venv
-# Windows PowerShell
-& .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-# copy .env variables (DATABASE_URL, OPENAI_API_KEY, etc.)
-uvicorn app.main:app --reload
-```
-
-Swagger UI: http://127.0.0.1:8000/docs
-
-2) Frontend
-
-Create `.env` in `frontend/` with:
-
-```text
-VITE_API_URL=http://localhost:8000
-```
-
-Then:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the app (Vite will show the local URL). The frontend will call the backend API at `VITE_API_URL`.
-
----
-
-## What the frontend provides (implemented features)
-
-- Passages panel: in Answer mode it lists `metadata.chunks` from `/documents/chat`, the exact chunks the model answered from, each marked Start of document or Matched. In Passages only mode it lists `/documents/search` results in rank order. The API returns order, not scores, so the panel shows no scores.
-- Citations: `[n]` in an answer is `metadata.chunks[n-1]`. Clicking it opens that passage, and each cited sentence is highlighted.
-- Whole-document questions: when a question is scoped to one document, `/documents/chat` sends that document's first 2 chunks ahead of the 3 closest matches, so "what is this document about?" has the title and purpose to work from.
-- Two modes: Answer (search and chat) and Passages only (search, no model call).
-- Asking about one document: `/documents/search` ignores `document_id`, so a scoped search fetches 40 results and filters them on the client, keeping the backend's order.
-- Document states: processing (the list polls until it changes), ready, and failed with a reason. A file with no extractable text fails.
-- Chat history and per-document usage counts are kept in `localStorage` per account (`chat_history_<userId>`, `doc_stats_<id>`). The API stores neither.
-
-Design tokens (colours, fonts, radius, shadow, motion) live in `frontend/tailwind.config.js`, which replaces Tailwind's palette. Motion is CSS-only and respects `prefers-reduced-motion`.
-
----
-
-## Backend overview (for deeper understanding)
-
-- API endpoints used by the frontend (do not modify)
-
-  - `POST /auth/register` — create a user (email, password)
-  - `POST /auth/login` — form login (username=email, password)
-  - `GET /users/me` — the signed-in user
-  - `POST /documents/upload` — multipart upload (file). Returns document metadata and kicks off background processing.
-  - `GET /documents` — list user documents.
-  - `GET /documents/{id}/status` — check processing status (`processing` | `completed` | `failed`).
-  - `DELETE /documents/{id}` — remove a document.
-  - `POST /documents/search` — semantic search (returns matching chunks).
-  - `POST /documents/chat` — RAG answer (returns `answer`, `metadata.sources` and `metadata.chunks`, the chunks it answered from in citation order).
-
-- Key backend concepts
-  - Uploads are stored under a generated key `<user_id>/<uuid><ext>`, in the S3 bucket named by `S3_BUCKET`, or the local `uploads/` folder (`UPLOAD_DIR`) when it is unset. The client's filename is kept only in the database, for display.
-  - Document ingestion runs in a background worker; embeddings are generated and stored in Postgres `pgvector`.
-  - The frontend renders `metadata.chunks` as the answer's citations and the passages panel.
-
----
-
-## Testing flows (smoke checks)
-
-- Register a test user via Swagger UI (`/auth/register`) or via frontend.
-- Login and copy the returned token (frontend does this automatically via `localStorage`).
-- Upload a document (Swagger or frontend). Poll `/documents/{id}/status` until `completed`.
-- Ask a question in Answer mode: the answer has `[n]` citations, and clicking one opens passage n in the passages panel.
-- Switch to Passages only and ask again: the panel lists search results and no answer is written.
-
----
-
-## Developer notes
-
-- The app uses React Query for data fetching, TailwindCSS for styling, and `localStorage` for chat history and usage counts.
-- Answer mode makes one call, `/documents/chat`, and shows its `metadata.chunks`. It falls back to a `/documents/search` call only against an API build that doesn't return `chunks`.
-- The API base URL is `VITE_API_URL`, then `window.__API_URL__`, then `<meta name="api-url">` in `index.html`. That meta tag points at production, so a local build without `frontend/.env` talks to the production API.
-
-## Environment Setup Guide
-
-### 1. Two Separate Environment Files
-
-This project uses **two different env files** because the frontend and backend are independent applications.
-
-#### Frontend Environment – `frontend/.env`
-
-Used only by the React app to know **where the FastAPI backend is located**.
-
-**Local development**
-
-```
-VITE_API_URL=http://localhost:8000
-```
-
-**Production deployment**
-
-```
-VITE_API_URL=https://d2lsz7byx8f9wk.cloudfront.net
-```
-
-> Do not place secrets such as OpenAI keys in this file. It is exposed to the browser.
-
----
-
-#### Backend Environment – `.env` in project root
-
-Used by FastAPI to connect to infrastructure.
-
-```
-DATABASE_URL=postgresql://user:password@host:5432/dbname
-OPENAI_API_KEY=sk-xxxxxxxx
-JWT_SECRET_KEY=   # openssl rand -hex 32; the API refuses to start without it
-```
-
-> This file must never be committed to Git. Add it to `.gitignore`.
-
----
-
-### 2. Enable pgvector in Neon PostgreSQL
-
-Run this once in your Neon database SQL editor:
-
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
-```
-
-Verify installation:
-
-```sql
-\dx
-SELECT '[1,2,3]'::vector;
-```
-
----
-
-### 3. Python Virtual Environment Setup
-
-From project root:
-
-```bash
-py -3 -m venv venv
-```
-
-Activate:
-
-```bash
-# Windows PowerShell
-.\venv\Scripts\Activate.ps1
-
-# Mac / Linux
-source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Run backend:
-
-```bash
-uvicorn app.main:app --reload
-```
-
----
-
-### 4. Frontend Startup
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
----
-
-### Note
-
-* **frontend/.env** → tells the browser where the API lives
-* **backend .env** → tells FastAPI how to reach Postgres and OpenAI
-* pgvector must be enabled once in the database
-* always run inside a Python virtual environment
-
-## Tests
-
-The tests run against a real Postgres with pgvector and mock every OpenAI call.
-
-```bash
-docker run -d --name docintel-testdb -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 55432:5432 pgvector/pgvector:pg16
+source venv/bin/activate              # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
+```
+
+Put these in `.env`:
+
+```
+DATABASE_URL=postgresql://docintel:docintel@localhost:5432/docintel
+OPENAI_API_KEY=...
+JWT_SECRET_KEY=any-long-random-text
+```
+
+Start the API, and the site in a second terminal:
+
+```bash
+uvicorn app.main:app --reload         # http://localhost:8000/docs
+
+cd frontend
+npm install
+echo "VITE_API_URL=http://localhost:8000" > .env
+npm run dev                           # http://localhost:3000
+```
+
+Register an account there and upload a PDF, Word or text file.
+
+### Tests
+
+They use their own database and never call OpenAI.
+
+```bash
+docker run -d --name docintel-testdb -p 55432:5432 \
+  -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test pgvector/pgvector:pg16
 pytest -q
 ```
 
-`TEST_DATABASE_URL` overrides the default `postgresql://test:test@localhost:55432/test`. The tests never read `.env`'s database.
+### Check the scores
 
-What they pin down:
-
-- a token signed with any key but the server's, including the old hardcoded `"KEY"`, gets 401
-- user B can't list, search, chat over, check the status of, or delete user A's document
-- an upload named `../evil.txt` is stored inside the upload store, and two uploads with the same name keep separate files
-- the S3 backend uploads, reads back for processing, and deletes (against `moto`)
-
-CI (`.github/workflows/ci.yml`) runs them on every push and pull request to `main`.
-
-## Deployment (AWS, ap-southeast-2)
-
-The account is on AWS's project-based setup, which only allows the project's selected region, Sydney.
-
-```
-Vercel frontend ──HTTPS──> CloudFront ──HTTP, port 80──> EC2 t4g.micro
-                                                          ├─ api container (ECR image, 2 gunicorn workers)
-                                                          └─ db container (pgvector/pgvector:pg16, named volume)
-                                                               │
-                                     S3: uploads/ + nightly backups/ <┘   SSM: secrets   CloudWatch: logs
-```
-
-| Piece | What it does |
-|---|---|
-| ECR | Holds the API image, tagged with the commit SHA. Keeps the last 5. |
-| EC2 t4g.micro | Runs the API and Postgres containers. 1 GB RAM plus 1 GB swap. CPU credits set to `standard`, so it can't bill for bursting. |
-| Postgres container | pgvector on a named Docker volume, on a Docker network with no published port. Only the API container can reach it. |
-| S3 | Private bucket. `uploads/` holds documents; `backups/` holds a nightly `pg_dump`, expired after 14 days. |
-| SSM Parameter Store | `DATABASE_URL`, `JWT_SECRET_KEY`, `OPENAI_API_KEY`, `POSTGRES_PASSWORD` as SecureStrings. The container reads `/docintel/*` at start through the instance role. Nothing secret is in the image. |
-| CloudFront | Gives the API HTTPS, so the Vercel frontend can call it. Caching is off and every header, `Authorization` included, is forwarded. |
-| CloudWatch Logs | `/docintel/api`, streams `api` and `db`, 14-day retention. |
-| IAM | The instance role reads only `/docintel/*` and this bucket's `uploads/` and `backups/`, and pulls only this ECR repo. The security group admits port 80 from CloudFront's address ranges and nothing else; there is no SSH. |
-
-The CloudFront to EC2 hop is plain HTTP. Encrypting it needs a domain and a certificate on the instance.
-
-### How a push reaches production
-
-1. Push to `main`. The `test` job runs pytest against a pgvector service container.
-2. If it passes, `deploy` runs on an arm64 runner. It authenticates as the `docintel-github-deploy` IAM user, whose access key is in the repo secrets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. That user can push to the `docintel-api` ECR repo and run commands on the one instance, nothing else. GitHub OIDC would avoid a stored key, but this account type blocks IAM identity providers.
-3. It builds the image, tags it with the commit SHA and pushes it to ECR.
-4. It runs `/opt/docintel/deploy.sh <image>` on the instance through SSM `send-command`: pull, remove the old container, start the new one, wait for `/` to answer.
-5. It fetches `/` through CloudFront and fails unless it gets a 200.
-
-`deploy` is skipped until the repo variables `ECR_REGISTRY`, `EC2_INSTANCE_ID` and `API_URL` exist. `infra/setup.sh github` prints their values and the access key.
-
-### Cost
-
-On-demand prices for ap-southeast-2, from AWS's price list on 1 Nov 2026:
-
-| Item | Rate | Per month |
-|---|---|---|
-| EC2 t4g.micro | US$0.0106/hour | US$7.74 |
-| Elastic IP (public IPv4, in use) | US$0.005/hour | US$3.65 |
-| EBS gp3, 16 GB | US$0.096/GB-month | US$1.54 |
-| ECR, about 0.5 GB | US$0.10/GB-month | US$0.05 |
-| S3, under 1 GB | | under US$0.05 |
-| CloudFront | always-free 1 TB and 10M requests a month | US$0 |
-| CloudWatch Logs | under the 5 GB free ingestion | US$0 |
-| SSM standard parameters, Budgets | free | US$0 |
-| **Total** | | **about US$13** |
-
-An account on AWS's Free plan pays this out of its sign-up credits until they run out or six months pass. OpenAI usage is billed separately by OpenAI.
-
-### Setting it up
-
-Run these in AWS CloudShell (already signed in; the account's sign-in doesn't support `aws login`), with this repo's `infra/` folder copied there.
+`RESULTS.md` is written by a script from the logs in `runs/`. This recomputes it, with no key and no cost:
 
 ```bash
-infra/setup.sh budget you@example.com   # US$5/month budget, emails on actual and forecast overrun
-infra/setup.sh storage                  # ECR repo, S3 bucket, log group
-infra/setup.sh secrets                  # generates JWT and Postgres secrets, prompts for the OpenAI key
-infra/setup.sh iam                      # instance role
-infra/setup.sh instance                 # security group, EC2 (bootstraps Docker + Postgres), Elastic IP
-infra/setup.sh cdn                      # CloudFront distribution
-infra/setup.sh github                   # deploy user + access key; prints the repo variables
+python eval/report.py --verify
 ```
 
-Then push to `main` to deploy, and set the frontend's `VITE_API_URL` on Vercel to the CloudFront URL. The database starts empty.
+## Built with
 
-Shell on the instance: `aws ssm start-session --target <instance-id>`. Restore a backup: `aws s3 cp s3://<bucket>/backups/<file>.dump - | docker exec -i db pg_restore -U docintel -d docintel --clean`.
-
-### Teardown
-
-`infra/teardown.sh` deletes everything in this order, so the bill returns to zero:
-
-1. CloudFront distribution (disabled first, then deleted once that has deployed)
-2. EC2 instance, taking its volume and the database with it; then the Elastic IP
-3. Security group
-4. IAM instance profile and role, deploy user and its access key
-5. ECR repository and images
-6. S3 bucket, with all uploads and backups (download `backups/` first if you want them)
-7. SSM parameters and the CloudWatch log group
-8. GitHub repo variables, which makes `deploy` skip again
-9. The budget
+FastAPI, Postgres with pgvector, OpenAI, React and TypeScript. The API runs in Docker on one small AWS server, and the site on
+Vercel. A push to `main` runs the tests and puts the new version live. If the code that answers questions has changed, it
+has to be scored again before it can go live.

@@ -1,98 +1,71 @@
-# Doc Intel Frontend
+# The site
 
-React + Vite frontend for the Doc Intel API. Deployed on Vercel at https://doc-intel-api.vercel.app. The root [README](../README.md) covers the backend, the API contract and deployment.
+The React site for Doc Intel, live at https://doc-intel-api.vercel.app. What the project does and how to run the API are in the
+[main README](../README.md).
 
-## Features
+| Page | What it's for |
+|---|---|
+| `/` | Zooms from a 62-page guide to the line that answers, then shows the 40 test questions with their real answers |
+| `/demo` | Ask a US tax guide or one of seven travel policies. No account needed |
+| `/stats` | The test results as 40 dots that move: right answers, skills, cost and wait |
+| `/login`, `/register` | Accounts |
+| `/app` | Upload your own files and ask one or all of them. Each citation opens the passage it came from |
 
-- Landing page at `/`; the app at `/app`, behind login
-- Public demo at `/demo`, no login: pick a travel insurance policy, ask, and open the insurer's PDF at the cited page
-- Test results at `/stats`: what it gets right by kind of question, and the wait and cost of each of the 40 test questions
-- JWT login and registration
-- Upload PDF, DOCX or TXT; the library polls until each document is ready or failed
-- Answer mode: a written answer whose `[n]` citations open the passages it was written from
-- Passages only mode: search results, no model call
-- Scope a question to one document or ask across all of them
-- Chat history and per-document usage counts saved in `localStorage`, per account
+`/app` can also show the passages it finds without writing an answer. Chat history is kept in the browser, for each account.
 
-## Tech stack
+## Run it
 
-React 18, TypeScript, Vite, TailwindCSS, TanStack Query, React Router, Axios, react-hot-toast.
-
-Design tokens (colours, fonts, radius, shadow, motion) are in `tailwind.config.js`, which replaces Tailwind's palette, so stock classes like `bg-blue-600` don't exist.
-
-## Setup
-
-Node 18+.
+Node 18 or newer.
 
 ```bash
 npm install
 echo "VITE_API_URL=http://localhost:8000" > .env
-npm run dev
+npm run dev                # http://localhost:3000
 ```
 
-The app runs at http://localhost:3000.
+Without `.env`, it uses the live API named in `index.html`.
 
-Without `.env`, the API URL comes from `<meta name="api-url">` in `index.html`, which is the production API.
+| Command | What it does |
+|---|---|
+| `npm run build` | Checks types, then builds to `dist/` |
+| `npm run lint` | ESLint, no warnings allowed |
+| `npm run preview` | Serves the build |
 
-### The demo without a backend
+### The demo page without an API
 
-Put this in `.env.development.local` and run `npm run dev`:
+Put this in `.env.development.local`:
 
 ```
 VITE_API_URL=http://localhost:8000
 VITE_FAKE_API=1
 ```
 
-`/demo` then answers from `src/api/demoFake.ts`, which holds the examples in [demo-api.md](../docs/demo-api.md). A question containing "cost" is refused; any other is answered. `/demo?fake=visitor_limit` and the other cases listed at the top of that file show each error and missing field. A production build leaves the fake data out, even with the variable set.
+`/demo` then answers from `src/api/demoFake.ts`. A question containing "cost" gets a refusal. `/demo?fake=visitor_limit` shows what
+a visitor sees at the daily limit, and the other cases are listed at the top of that file. A production build leaves all of it out.
 
-## Scripts
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Dev server on port 3000 |
-| `npm run build` | Type-check, then build to `dist/` |
-| `npm run lint` | ESLint, zero warnings allowed |
-| `npm run preview` | Serve the built `dist/` |
-
-## Deploy
-
-Vercel, with `frontend` as the root directory. Set `VITE_API_URL` to the CloudFront URL, `https://d2lsz7byx8f9wk.cloudfront.net`. `vercel.json` rewrites every path to `index.html` so client routes load directly.
-
-## API endpoints used
-
-| Method | Endpoint | Used for |
-|--------|----------|----------|
-| POST | /auth/register | Create an account |
-| POST | /auth/login | Sign in (form data, returns a JWT) |
-| GET | /users/me | The signed-in user |
-| POST | /documents/upload | Upload a file |
-| GET | /documents | The library |
-| GET | /documents/{id}/status | Poll a new upload |
-| DELETE | /documents/{id} | Delete a document |
-| POST | /documents/chat | Answer mode |
-| POST | /documents/search | Passages only mode |
-| GET | /demo/documents | The policies on `/demo` |
-| POST | /demo/chat | A demo question |
-| POST | /demo/feedback | Thumbs up or down on a demo answer |
-
-## Project structure
+## Where things are
 
 ```
 src/
-├── api/                  # Axios client and one module per API area
+├── pages/           one file per page, and the questions and answers they show
 ├── components/
-│   ├── Chat/             # ChatSection, AnswerText (citations and highlights)
-│   ├── Demo/             # A demo question with its answer, sources and thumbs
-│   ├── Layout/           # Sidebar (library), AuthLayout
-│   ├── Passages/         # Highlighted (query terms in a passage)
-│   ├── Stats/            # Dots (the 40 test questions, moved by each view), number formats
-│   ├── Upload/
-│   ├── ui/               # Button, Field, Logo, StatusPill, Working
-│   └── RetrievalInspector.tsx   # Passages panel
-├── context/              # ChatProvider: the thread, ask/retry, saved history
-├── hooks/                # useAuth, useChat, useDemo, useDocuments, useUpload
-├── pages/                # Landing (its example is in landingExample.ts), Demo, Stats, Login, Register, Dashboard
-├── types/
-├── App.tsx               # Routes
-└── main.tsx              # Entry point
+│   ├── Landing/     the zoom, and the 40 test questions
+│   ├── Stats/       the dots
+│   ├── Demo/        a demo question with its answer, sources and thumbs
+│   ├── Chat/        the thread and its citations
+│   └── ui/          buttons, fields, logo
+├── context/         the chat thread
+├── hooks/           data and upload hooks
+└── api/             one file per part of the API
 ```
+
+- **Colours and fonts** are in `tailwind.config.js`, which replaces Tailwind's own palette: `bg-blue-600` doesn't exist here.
+- **The numbers on `/` and `/stats`** are in `src/pages/testQuestions.ts` and `statsTimings.ts`, copied from the logs in `runs/`.
+- **The page pictures** in `public/tax-guide/` are from IRS Publication 463, a US government work.
+
+Built with React 18, TypeScript, Vite, Tailwind CSS, TanStack Query and React Router.
+
+## Deploy
+
+Vercel builds `frontend/` on every push to `main`. `VITE_API_URL` is set there to the API's address, and `vercel.json` sends every
+path to `index.html`.

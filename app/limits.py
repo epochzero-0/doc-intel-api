@@ -1,7 +1,8 @@
 """Every limit on what one person, or everyone together, may use in a day (a UTC day). The numbers are here;
 app/uploads.py checks a file against its own.
 
-Questions and uploads are counted from `requests`, and accounts from `users`, because there are two server processes.
+Questions, MCP searches and uploads are counted from `requests`, and accounts from `users`, because there are two server
+processes.
 Each take_...() counts and adds its row under one lock, so two requests arriving together can't both take the last
 one. log_request() fills a question's row in when the answer is done.
 """
@@ -21,7 +22,9 @@ from app.models import Document, Request, User
 
 # The demo
 QUESTIONS_PER_DAY = 10  # one visitor
-USD_PER_DAY = 0.25
+USD_PER_DAY = 0.25  # its questions and the MCP server's searches together
+# The MCP server, everyone together: Claude asks from Anthropic's servers, so its users can't be told apart
+SEARCHES_PER_DAY = 30
 # Signed-in accounts
 ACCOUNT_QUESTIONS_PER_DAY = 10  # /documents/chat and /documents/search together
 ACCOUNT_USD_PER_DAY = 0.25  # every account together: questions, and reading uploads
@@ -58,6 +61,7 @@ LOCK = 463002  # startup uses 463001
 
 VISITOR_LIMIT = "visitor_limit"
 DEMO_LIMIT = "demo_limit"
+SEARCH_LIMIT = "search_limit"
 QUESTION_LIMIT = "question_limit"
 ACCOUNTS_BUDGET = "accounts_budget"
 UPLOAD_LIMIT = "upload_limit"
@@ -66,6 +70,7 @@ REGISTRATION_LIMIT = "registration_limit"
 MESSAGES = {
     VISITOR_LIMIT: f"You've asked today's {QUESTIONS_PER_DAY} questions. The count resets at midnight UTC.",
     DEMO_LIMIT: "The demo has used its budget for today. It resets at midnight UTC.",
+    SEARCH_LIMIT: f"The demo's {SEARCHES_PER_DAY} searches for today are used. The count resets at midnight UTC.",
     QUESTION_LIMIT: f"You've asked today's {ACCOUNT_QUESTIONS_PER_DAY} questions. The count resets at midnight UTC.",
     ACCOUNTS_BUDGET: "The site has used its budget for signed-in accounts today. It resets at midnight UTC.",
     UPLOAD_LIMIT: f"You've made today's {UPLOADS_PER_DAY} uploads. The count resets at midnight UTC.",
@@ -123,10 +128,21 @@ def take_question(db: Session, *, visitor: str, document_id: int, question: str)
     _lock(db)
     used = _used(db, ["demo"], visitor)
     limit = VISITOR_LIMIT if used >= QUESTIONS_PER_DAY else None
-    if not limit and _spent(db, ["demo"], USD_PER_DAY):
+    if not limit and _spent(db, DEMO_ROUTES, USD_PER_DAY):
         limit = DEMO_LIMIT
     row = _add_row(db, limit, route="demo", document_id=document_id, visitor=visitor, question=question)
     return Taken(row.id, row.public_id, QUESTIONS_PER_DAY - used - 1)
+
+
+def take_search(db: Session, *, document_id: int) -> int:
+    """The same for one MCP search. Returns the row's id. The question isn't stored."""
+    _lock(db)
+    limit = None
+    if _used(db, ["mcp"], MCP_VISITOR) >= SEARCHES_PER_DAY:
+        limit = SEARCH_LIMIT
+    elif _spent(db, DEMO_ROUTES, USD_PER_DAY):
+        limit = DEMO_LIMIT
+    return _add_row(db, limit, route="mcp", document_id=document_id, visitor=MCP_VISITOR).id
 
 
 def take_account_question(db: Session, *, user: User, route: str, document_id: int | None) -> int:
@@ -146,7 +162,7 @@ def take_upload(db: Session, *, user: User, filename: str, storage_key: str) -> 
     """Commits the document and a row for the upload, and returns the document and the row's id. The row outlives the
     document, so deleting one doesn't give an upload back. finish_upload() fills the row in."""
     account, user_id = account_id(user), user.id
-    exempt = is_demo_account(user)  # scripts/seed_demo.py uploads seven, and --replace needs both copies for a moment
+    exempt = is_demo_account(user)  # scripts/seed_demo.py uploads eight, and --replace needs both copies for a moment
     _lock(db)
     limit = None
     if not exempt:
@@ -177,7 +193,9 @@ def check_registrations(db: Session) -> None:
         raise LimitReached(REGISTRATION_LIMIT)
 
 
+DEMO_ROUTES = ["demo", "mcp"]
 ACCOUNT_ROUTES = ["chat", "search", "upload"]
+MCP_VISITOR = "mcp"  # everyone
 
 
 def _midnight() -> datetime:

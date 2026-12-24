@@ -73,8 +73,8 @@ class Feedback(Body):
 
 
 def demo_documents(db: Session) -> tuple[int | None, dict[str, int]]:
-    """The demo account's user id, and the document id of each policy it has uploaded. The account is the one
-    whose email is in DEMO_USER_EMAIL. Of two uploads of one policy, the newer is used."""
+    """The demo account's user id, and the document id of each demo document it has uploaded. The account is the one
+    whose email is in DEMO_USER_EMAIL. Of two uploads of one, the newer is used."""
     email = os.getenv("DEMO_USER_EMAIL")
     user_id = db.query(User.id).filter(User.email == email).scalar() if email else None
     if user_id is None:
@@ -99,7 +99,7 @@ def ask_demo(body: DemoQuestion, request: HttpRequest, background: BackgroundTas
     user_id, documents = demo_documents(db)
     document_id = documents.get(body.document)
     if document_id is None:
-        raise HTTPException(status_code=404, detail="There's no such policy in the demo.")
+        raise HTTPException(status_code=404, detail="There's no such document in the demo.")
     taken = take_question(db, visitor=visitor_id(request), document_id=document_id, question=body.query)
 
     with log_request(db, route="demo", row_id=taken.row_id) as entry:
@@ -215,7 +215,7 @@ def give_feedback(body: Feedback, db: Session = Depends(get_db)):
 
 # What /stats counts: a question that got an answer, a refusal or a server error. Not one a limit stopped,
 # nor one still being answered, nor a passages-only search, which has no answer, nor an upload.
-COUNTED = and_(Request.route.notin_(["search", "upload"]), or_(Request.status == 200, Request.status >= 500))
+COUNTED = and_(Request.route.notin_(["search", "mcp", "upload"]), or_(Request.status == 200, Request.status >= 500))
 
 
 def _count(condition):

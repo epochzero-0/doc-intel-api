@@ -17,7 +17,7 @@ const VIEWS: {
     view: 'right',
     value: '32 of 40',
     label: 'answers right',
-    says: ['The first version got 15. Now it gets ', '32 of 40 right', '.'],
+    says: ['The first version, a basic search plus GPT-4o, got 15. Now it gets ', '32 of 40 right', '.'],
   },
   {
     view: 'skills',

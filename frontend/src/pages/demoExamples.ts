@@ -1,9 +1,14 @@
 // What a link to /demo can carry in its router state: the demo asks it as it opens.
 export type DemoAsk = { policy: string; question: string }
 
-// Questions to try on /demo, by policy id. All come from eval/questions.jsonl. The last one for most policies is something
-// the policy doesn't answer.
+// Questions to try on /demo, by policy id. All come from eval/questions.jsonl, and the tax guide's from eval/other.jsonl.
+// The last one for most is something the document doesn't answer.
 export const demoExamples: Record<string, string[]> = {
+  p463: [
+    "I'm a freelancer and I joined a golf club mostly to meet clients. Can I write off the membership fee?",
+    'I sent one client a $60 gift box and paid $12 to mail it. How much of the gift can I deduct, and does the postage eat into the limit?',
+    "What's the mileage rate for business driving in 2026?",
+  ],
   singtel: [
     'I rented a scooter in Bali and crashed. Am I covered for the hospital bill?',
     'My Singapore car broke down on the highway near Melaka and I paid for a tow truck. Can I just claim that here?',

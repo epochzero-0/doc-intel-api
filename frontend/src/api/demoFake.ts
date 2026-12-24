@@ -77,7 +77,7 @@ const errors: Record<string, [number, unknown]> = {
     503,
     { code: 'answer_unavailable', detail: "The answer service isn't responding. Try again in a minute." },
   ],
-  not_found: [404, { detail: 'No such policy' }],
+  not_found: [404, { detail: 'No such document' }],
   invalid: [422, { detail: [{ loc: ['body', 'query'], msg: 'String should have at least 1 character' }] }],
   gateway: [504, '<html>Gateway Timeout</html>'],
 }

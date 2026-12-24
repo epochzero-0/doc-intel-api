@@ -8,7 +8,8 @@ from starlette.datastructures import Headers
 
 from app import limits
 from app.database import SessionLocal
-from app.limits import LimitReached, take_question, visitor_id
+from app.limits import (
+    QUESTIONS_PER_DAY, SEARCHES_PER_DAY, USD_HELD, USD_PER_DAY, LimitReached, take_question, take_search, visitor_id)
 from app.models import Request
 
 
@@ -96,6 +97,86 @@ def test_both_limits_reset_at_midnight_utc(monkeypatch):
     at(midnight)
     assert take().remaining_today == 9
 
+
+# --- searches over MCP
+
+def search():
+    """The row it took, or the limit that stopped it."""
+    with SessionLocal() as db:
+        try:
+            return take_search(db, document_id=1)
+        except LimitReached as e:
+            return e.code
+
+
+def test_a_search_after_the_last_one_is_refused_whoever_asks():
+    add(SEARCHES_PER_DAY - 1, route="mcp", visitor="mcp")
+    assert isinstance(search(), int)
+    assert search() == "search_limit"
+
+
+def test_only_one_of_eight_searches_arriving_together_takes_the_last_one():
+    add(SEARCHES_PER_DAY - 1, route="mcp", visitor="mcp")
+    ready = Barrier(8)
+
+    def one(_):
+        with SessionLocal() as db:
+            db.connection()
+            ready.wait(timeout=10)
+            try:
+                return bool(take_search(db, document_id=1))
+            except LimitReached as e:
+                return e.code
+    with ThreadPoolExecutor(8) as pool:
+        assert sorted(pool.map(one, range(8)), key=str) == [True] + ["search_limit"] * 7
+
+
+def test_questions_and_searches_have_their_own_counts():
+    add(QUESTIONS_PER_DAY)
+    assert isinstance(search(), int)
+    add(SEARCHES_PER_DAY, route="mcp", visitor="mcp")
+    assert refused() == "visitor_limit"
+    assert take("someone else").remaining_today == QUESTIONS_PER_DAY - 1
+
+
+def test_questions_and_searches_share_the_budget():
+    add(cost_usd=USD_PER_DAY / 2)
+    add(cost_usd=USD_PER_DAY / 2 - USD_HELD / 2, route="mcp", visitor="mcp")
+    assert search() == "demo_limit"
+    assert refused("someone else") == "demo_limit"
+
+
+def test_the_last_of_the_budget_goes_to_a_question_or_a_search_not_both():
+    add(cost_usd=USD_PER_DAY - USD_HELD, visitor="other")
+    ready = Barrier(8)
+
+    def one(i):
+        with SessionLocal() as db:
+            db.connection()
+            ready.wait(timeout=10)
+            try:
+                if i % 2:
+                    take_search(db, document_id=1)
+                else:
+                    take_question(db, visitor=f"v{i}", document_id=1, question="q")
+                return "taken"
+            except LimitReached as e:
+                return e.code
+    with ThreadPoolExecutor(8) as pool:
+        assert sorted(pool.map(one, range(8))) == ["demo_limit"] * 7 + ["taken"]
+
+
+def test_the_search_count_resets_at_midnight_utc_and_leaves_out_failures(monkeypatch):
+    midnight = datetime(2026, 12, 25)
+    add(SEARCHES_PER_DAY, route="mcp", visitor="mcp", created_at=midnight - timedelta(seconds=1))
+    add(SEARCHES_PER_DAY, route="mcp", visitor="mcp", created_at=midnight, status=503)
+    monkeypatch.setattr(limits, "datetime", SimpleNamespace(utcnow=lambda: midnight - timedelta(microseconds=1)))
+    assert search() == "search_limit"
+    monkeypatch.setattr(limits, "datetime", SimpleNamespace(utcnow=lambda: midnight))
+    assert isinstance(search(), int)
+
+
+# --- who is asking
 
 def visitor(*headers, host="10.0.0.1"):
     raw = Headers(raw=[(b"x-forwarded-for", h.encode()) for h in headers])
