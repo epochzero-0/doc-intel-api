@@ -31,7 +31,7 @@ storage = make_storage()
 async def lifespan(app):
     # FastAPI ignores on_event("startup") handlers once there's a lifespan, so it's called here
     startup_event()
-    async with mcp_server.mcp.session_manager.run():
+    async with mcp_server.running():
         yield
 
 app = FastAPI(title="Doc Intel API", lifespan=lifespan)

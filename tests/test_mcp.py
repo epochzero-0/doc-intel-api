@@ -208,17 +208,18 @@ def test_a_null_character_is_searched_as_a_space(search, singtel, monkeypatch): 
 
 # --- limits, and what is logged
 
-def test_the_101st_search_is_refused_in_words_and_the_list_still_works(tool, search, singtel):  # noqa: F811
-    for _ in range(99):
+def test_a_search_after_the_last_one_is_refused_in_words_and_the_list_still_works(tool, search, singtel):  # noqa: F811
+    for _ in range(limits.SEARCHES_PER_DAY - 1):
         add(route="mcp", visitor=None)
     assert not search().is_error
-    assert "The demo's 100 searches for today are used. The count resets at midnight UTC." in error(search())
+    words = f"The demo's {limits.SEARCHES_PER_DAY} searches for today are used. The count resets at midnight UTC."
+    assert words in error(search())
     assert [r.status for r in rows()[-2:]] == [200, 429]
     assert not tool("list_documents").is_error
 
 
 def test_a_spent_budget_stops_a_search_in_words(search, singtel):  # noqa: F811
-    add(cost_usd=0.5)
+    add(cost_usd=limits.USD_PER_DAY)
     assert "The demo has used its budget for today. It resets at midnight UTC." in error(search())
 
 
@@ -326,7 +327,7 @@ def test_the_app_reads_both_lists_from_the_environment(tmp_path):
     import os
     import subprocess
     import sys
-    code = ("from app.mcp_server import mcp; s = mcp.session_manager.security_settings; "
+    code = ("from app.mcp_server import SECURITY as s; "
             "print('api.example.com' in s.allowed_hosts, 'https://site.example' in s.allowed_origins)")
     env = {**os.environ, "MCP_ALLOWED_HOSTS": "api.example.com", "MCP_ALLOWED_ORIGINS": "https://site.example"}
     done = subprocess.run([sys.executable, "-W", "ignore", "-c", code], env=env, capture_output=True, text=True)

@@ -1,10 +1,11 @@
 """Search the demo's documents from an assistant such as Claude, over MCP at /mcp. No login, only the demo account's
 documents. How to add it: docs/mcp.md.
 
-It returns passages and the asking assistant writes the answer. main.py adds `routes` and runs
-`mcp.session_manager` in its lifespan.
+It returns passages and the asking assistant writes the answer. main.py adds `routes` and holds
+`running()` open in its lifespan.
 """
 import os
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
@@ -117,13 +118,28 @@ def transport_security(hosts: str | None, origins: str | None) -> TransportSecur
     )
 
 
-_app = mcp.streamable_http_app(
-    streamable_http_path="/mcp",
-    stateless_http=True,  # an older client's next request can reach the other worker
-    json_response=True,
-    max_request_body_size=64 * 1024,
-    transport_security=transport_security(os.getenv("MCP_ALLOWED_HOSTS"), os.getenv("MCP_ALLOWED_ORIGINS")),
-)
-# Added to the app one by one. Mounted at "/", it would catch every unknown path, and the app's own 405s and
+SECURITY = transport_security(os.getenv("MCP_ALLOWED_HOSTS"), os.getenv("MCP_ALLOWED_ORIGINS"))
+
+
+@asynccontextmanager
+async def running():
+    """Serves /mcp for as long as the block lasts. A session manager can only run once, so each start of the app
+    makes its own."""
+    mcp.streamable_http_app(  # called for the manager it makes; its routes are replaced by the ones below
+        stateless_http=True,  # an older client's next request can reach the other worker
+        json_response=True,
+        max_request_body_size=64 * 1024,
+        transport_security=SECURITY,
+    )
+    async with mcp.session_manager.run():
+        yield
+
+
+class Endpoint:
+    async def __call__(self, scope, receive, send):
+        await mcp.session_manager.handle_request(scope, receive, send)
+
+
+# Two routes, not a mount: mounted at "/", it would catch every unknown path, and the app's own 405s and
 # trailing-slash redirects would turn into 404s. Without its own route, /mcp/ would redirect to a private address.
-routes = [*_app.routes, Route("/mcp/", endpoint=_app.routes[0].endpoint)]
+routes = [Route("/mcp", Endpoint()), Route("/mcp/", Endpoint())]
