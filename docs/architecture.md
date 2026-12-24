@@ -97,7 +97,7 @@ is uploaded again.
 | Part | Where |
 |---|---|
 | The site | Vercel |
-| The API and Postgres | Docker on one small AWS server (`t4g.micro`, 1 GB of memory), reached only through CloudFront |
+| The API and Postgres | Docker on one small AWS server (`t4g.micro`, 1 GB of memory), reached only through CloudFront. The API may use 700 MB of it, plus 300 MB on disk |
 | Uploaded files and nightly backups | S3 |
 | Secrets | AWS Parameter Store, read when the app starts |
 
