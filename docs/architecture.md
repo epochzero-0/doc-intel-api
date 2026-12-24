@@ -84,6 +84,23 @@ Files are in S3 on the live site and in a local folder everywhere else. The answ
 Columns added since the first version can be empty, so a document read by the old code still works. It has no page numbers until it
 is uploaded again.
 
+## Where it runs
+
+| Part | Where |
+|---|---|
+| The site | Vercel |
+| The API and Postgres | Docker on one small AWS server (`t4g.micro`, 1 GB of memory), reached only through CloudFront |
+| Uploaded files and nightly backups | S3 |
+| Secrets | AWS Parameter Store, read when the app starts |
+
+A push to `main` runs the tests and the scoring check below, builds an image named after the commit, and replaces the running
+one. Going live took 6 minutes from the merge on 24 December 2026. The last five images are kept, so an older one can be
+started again.
+
+AWS costs about US$13 a month, an estimate from its Sydney price list of 1 November 2026. The demo stops at US$0.25 of OpenAI a
+day, and signed-in accounts together at another US$0.25. The scripts that create all of this, and delete it, are in
+[`infra/`](../infra).
+
 ## Keeping it honest
 
 - **Scoring:** `eval/run.py` asks the questions, `eval/judge.py` marks the answers with a second model, and `eval/report.py` writes
