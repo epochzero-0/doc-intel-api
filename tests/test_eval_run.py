@@ -11,6 +11,8 @@ import fitz
 import pytest
 
 from tests.conftest import TEST_DATABASE_URL
+from app.openai_client import cost_usd
+from app.processing import search, small_model
 from tests.fake_openai import OUT_OF_CREDITS, FakeOpenAI
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,17 +85,18 @@ def test_a_run_logs_what_was_found_and_no_passage_text(folder, openai, app_dir):
     done = ask(folder, openai, "--app-dir", str(app_dir))
     assert done.returncode == 0, done.stderr
     header, load, first, second = lines(folder)
-    small = ["gpt-6-luna"] if app_dir == ROOT else []
-    assert header["models"] == ["gpt-4o", *small, "text-embedding-3-small"] and header["finished"]
+    model = "gpt-4o" if app_dir == BASELINE else search.ANSWER_MODEL
+    # This version also rewords the question. The one passage is an opening one, so there is nothing to re-rank.
+    small = [] if app_dir == BASELINE else [small_model.MODEL]
+    assert header["models"] == sorted({model, *small, "text-embedding-3-small"}) and header["finished"]
     assert header["code_hash"] == code_hash(app_dir) and header["split"] == "dev" and len(header["commit"]) == 40
     assert (load["kind"], load["doc"], load["passages"], load["tokens_in"]) == ("load", "singtel", 1, 10)
     assert first["gold"] == [{"found": True, "rank": 1}] and second["gold"] == [{"found": False, "rank": None}]
     assert first["passages"][0]["index"] == 0 and first["answer"] == openai.answer
-    # This version also rewords the question. The one passage is an opening one, so there is nothing to re-rank.
     assert first["tokens_in"] == 1010 + 1000 * len(small)
-    assert first["cost_usd"] == pytest.approx(0.0035 + 10 * 0.02 / 1e6 + 0.00015 * len(small))
+    assert first["cost_usd"] == pytest.approx(sum(cost_usd(m, 1000, 0, 100) for m in (model, *small)) + 10 * 0.02 / 1e6)
     assert "Manual work" not in (folder / "runs" / "trial-a.jsonl").read_text(encoding="utf-8")
-    prompt = openai.requests[-1][1]["messages"][0]["content"]
+    prompt = openai.requests[-1][1]["messages"][-1]["content"]
     assert "(File: singtel.pdf)" in prompt
 
 
