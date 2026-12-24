@@ -3,8 +3,10 @@
 Ask a long PDF a question in your own words. It answers, and links to the page that says so. If the document doesn't
 settle it, it tells you.
 
-**On 40 questions about seven real travel insurance policies, it got 32 right. The first version got 15.** Answering 1,000
-questions costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
+**On 40 questions about seven real travel insurance policies, it got 32 right. My first version got 15.** That one was built
+the usual way: cut the PDF into equal pieces, find the few closest to the question, and hand them to GPT-4o.
+
+Answering 1,000 questions now costs US$0.92, down from US$2.94. It is slower: a typical answer takes 4.8 seconds, up from 1.4.
 
 **[Try the demo](https://doc-intel-api.vercel.app/demo)**, no account needed ·
 [see the results](https://doc-intel-api.vercel.app/stats)
@@ -14,7 +16,7 @@ questions costs US$0.92, down from US$2.94. It is slower: a typical answer takes
 *A 62-page US tax guide, the line that settles the question, and the answer.*
 
 More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what went wrong on the way](CHALLENGES.md) ·
-[how it works inside](docs/architecture.md) · [running it on AWS](DEPLOY.md)
+[how it works, where it runs and what it costs](docs/architecture.md)
 
 ## Why travel insurance
 

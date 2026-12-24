@@ -4,10 +4,12 @@ Six problems from building this, what I tried, and the number that settled each 
 
 ## The score that looked half decent
 
-The first version was live, and I had no idea how often it was right. So I put together 80 questions about seven
-travel policies and kept 40 aside as a test. It got 15 right. That sounds poor but usable, until you see which 15. Ten were questions the policies don't
-answer, and it got those by refusing. Of the 30 it could have answered, it got 5. An app that refused everything would have
-scored 10.
+My first version was built the usual way. It cut each document into pieces of 800 characters, found the three closest to the
+question, and gave them to GPT-4o with the document's first two. It was live, and I had no idea how often it was right. So I put
+together 80 questions about seven travel policies and kept 40 aside as a test.
+
+It got 15 right. That sounds poor but usable, until you see which 15. Ten were questions the policies don't answer, and it got
+those by refusing. Of the 30 it could have answered, it got 5. An app that refused everything would have scored 10.
 
 I expected to fix the prompt, because that's the easy part to change. First I went through 20 answerable questions it had refused
 in the tuning set. In 12, the passage with the rule never reached the model. In 5 it did, but cut in half or without the heading
