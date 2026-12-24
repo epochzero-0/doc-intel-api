@@ -19,7 +19,7 @@ from app.models import Request
 
 QUESTIONS_PER_DAY = 20
 # From everyone together: Claude asks from Anthropic's servers, so its users can't be told apart.
-SEARCHES_PER_DAY = 100
+SEARCHES_PER_DAY = 30
 USD_PER_DAY = 0.50  # questions and searches together
 # Held against the budget while a question is being answered, then replaced by its real cost. About twice
 # what an answer costs. If the server dies or the log can't be written, it stays until midnight.

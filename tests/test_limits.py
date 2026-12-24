@@ -8,7 +8,8 @@ from starlette.datastructures import Headers
 
 from app import limits
 from app.database import SessionLocal
-from app.limits import LimitReached, take_question, take_search, visitor_id
+from app.limits import (
+    SEARCHES_PER_DAY, USD_HELD, USD_PER_DAY, LimitReached, take_question, take_search, visitor_id)
 from app.models import Request
 
 
@@ -108,14 +109,14 @@ def search():
             return e.code
 
 
-def test_the_101st_search_is_refused_whoever_asks():
-    add(99, route="mcp", visitor=None)
+def test_a_search_after_the_last_one_is_refused_whoever_asks():
+    add(SEARCHES_PER_DAY - 1, route="mcp", visitor=None)
     assert isinstance(search(), int)
     assert search() == "search_limit"
 
 
 def test_only_one_of_eight_searches_arriving_together_takes_the_last_one():
-    add(99, route="mcp", visitor=None)
+    add(SEARCHES_PER_DAY - 1, route="mcp", visitor=None)
     ready = Barrier(8)
 
     def one(_):
@@ -133,20 +134,20 @@ def test_only_one_of_eight_searches_arriving_together_takes_the_last_one():
 def test_questions_and_searches_have_their_own_counts():
     add(20)
     assert isinstance(search(), int)
-    add(100, route="mcp", visitor=None)
+    add(SEARCHES_PER_DAY, route="mcp", visitor=None)
     assert refused() == "visitor_limit"
     assert take("someone else").remaining_today == 19
 
 
 def test_questions_and_searches_share_the_budget():
-    add(cost_usd=0.25)
-    add(cost_usd=0.245, route="mcp", visitor=None)
+    add(cost_usd=USD_PER_DAY / 2)
+    add(cost_usd=USD_PER_DAY / 2 - USD_HELD / 2, route="mcp", visitor=None)
     assert search() == "demo_limit"
     assert refused("someone else") == "demo_limit"
 
 
 def test_the_last_of_the_budget_goes_to_a_question_or_a_search_not_both():
-    add(cost_usd=0.49, visitor="other")
+    add(cost_usd=USD_PER_DAY - USD_HELD, visitor="other")
     ready = Barrier(8)
 
     def one(i):
@@ -167,8 +168,8 @@ def test_the_last_of_the_budget_goes_to_a_question_or_a_search_not_both():
 
 def test_the_search_count_resets_at_midnight_utc_and_leaves_out_failures(monkeypatch):
     midnight = datetime(2026, 12, 25)
-    add(100, route="mcp", visitor=None, created_at=midnight - timedelta(seconds=1))
-    add(100, route="mcp", visitor=None, created_at=midnight, status=503)
+    add(SEARCHES_PER_DAY, route="mcp", visitor=None, created_at=midnight - timedelta(seconds=1))
+    add(SEARCHES_PER_DAY, route="mcp", visitor=None, created_at=midnight, status=503)
     monkeypatch.setattr(limits, "datetime", SimpleNamespace(utcnow=lambda: midnight - timedelta(microseconds=1)))
     assert search() == "search_limit"
     monkeypatch.setattr(limits, "datetime", SimpleNamespace(utcnow=lambda: midnight))
