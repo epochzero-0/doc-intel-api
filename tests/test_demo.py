@@ -50,8 +50,9 @@ def ask(client, document="singtel", query=QUERY, **headers):
 
 
 def rows():
+    """The questions; an upload has a row too."""
     with SessionLocal() as db:
-        return db.query(Request).order_by(Request.id).all()
+        return db.query(Request).filter(Request.route != "upload").order_by(Request.id).all()
 
 
 # --- GET /demo/documents
@@ -95,7 +96,7 @@ def test_chat_answers_with_the_signed_in_body_plus_two_fields(client, singtel, d
     body = r.json()
     signed_in = client.post("/documents/chat", headers=demo_headers, json={"query": QUERY, "document_id": singtel})
     assert {k: v for k, v in body.items() if k not in ("request_id", "remaining_today")} == signed_in.json()
-    assert body["remaining_today"] == 19 and len(body["request_id"]) == 32
+    assert body["remaining_today"] == 9 and len(body["request_id"]) == 32
     assert body["metadata"]["sources"] == [{"document_id": singtel, "filename": "singtel.pdf"}]
     assert set(body["metadata"]["chunks"][0]) == {
         "id", "document_id", "chunk_index", "content", "reason", "page", "section"}
@@ -114,8 +115,8 @@ def test_the_demo_row_holds_the_question_and_a_hash_for_the_visitor(client, sing
 def test_a_refusal_is_a_200_that_uses_a_question(client, singtel, monkeypatch):
     monkeypatch.setattr(chat, "generate_answer", lambda q, c: "I don't have enough information in your documents.")
     r = ask(client)
-    assert (r.status_code, r.json()["refused"], r.json()["remaining_today"]) == (200, True, 19)
-    assert ask(client).json()["remaining_today"] == 18
+    assert (r.status_code, r.json()["refused"], r.json()["remaining_today"]) == (200, True, 9)
+    assert ask(client).json()["remaining_today"] == 8
     assert rows()[0].refused is True
 
 
@@ -144,19 +145,19 @@ def test_half_an_emoji_is_answered_not_a_crash(client, singtel):
 
 
 def test_the_visitor_limit_is_a_429_with_the_contracts_body(client, singtel):
-    for _ in range(20):
+    for _ in range(10):
         assert ask(client).status_code == 200
     r = ask(client)
     assert r.status_code == 429
     assert r.json() == {
         "code": "visitor_limit",
-        "detail": "You've asked today's 20 questions. The count resets at midnight UTC."}
+        "detail": "You've asked today's 10 questions. The count resets at midnight UTC."}
     assert (rows()[-1].status, rows()[-1].error) == (429, "visitor_limit")
     assert ask(client, **{"X-Forwarded-For": "203.0.113.9"}).status_code == 200
 
 
 def test_the_demo_limit_is_a_429_with_the_contracts_body(client, singtel):
-    add(cost_usd=0.5)
+    add(cost_usd=0.25)
     r = ask(client)
     assert r.status_code == 429
     assert r.json() == {
@@ -174,7 +175,7 @@ def test_a_failed_question_is_logged_and_does_not_use_one_up(client, singtel, mo
     (row,) = rows()
     assert (row.status, row.error, row.question, row.cost_usd) == (500, "TimeoutError", QUERY, 0)
     monkeypatch.setattr(chat, "generate_answer", real)
-    assert ask(client).json()["remaining_today"] == 19
+    assert ask(client).json()["remaining_today"] == 9
 
 
 def test_an_answer_whose_log_fails_is_still_sent_and_still_counts(client, singtel, monkeypatch):
@@ -187,7 +188,7 @@ def test_an_answer_whose_log_fails_is_still_sent_and_still_counts(client, singte
     monkeypatch.setenv("DEMO_USER_EMAIL", DEMO_EMAIL)
     monkeypatch.setattr(demo, "answer_question", lambda *a, **k: {
         "answer": "", "refused": False, "metadata": {"chunks": []}})
-    assert ask(client).json()["remaining_today"] == 18
+    assert ask(client).json()["remaining_today"] == 8
 
 
 # --- isolation: nothing sent to a demo route reaches a document the demo account doesn't own
@@ -293,9 +294,10 @@ def test_stats_arithmetic(client):
     add(ms_total=300, cost_usd=0.000, status=503, refused=None, error="APITimeoutError")
     add(ms_total=1000, cost_usd=0.010, route="chat", visitor=None, created_at=two_days_ago)
     add(created_at=two_days_ago - timedelta(microseconds=1))  # the day before the window
-    add(status=429, error="visitor_limit", refused=None, ms_total=None)  # none of these three counts
+    add(status=429, error="visitor_limit", refused=None, ms_total=None)  # none of these four counts
     add(status=0, refused=None, ms_total=None, cost_usd=0.01)
     add(route="search", visitor=None, refused=None)
+    add(route="upload", visitor="account:1", refused=None, cost_usd=0.01)
 
     r = client.get("/stats", params={"days": 3}).json()
     today = {"questions": 3, "refused": 1, "errors": 1, "grounded_checked": 2, "grounded": 1, "p50_ms": 200,

@@ -4,18 +4,21 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
-from app import models, schemas, auth, demo
+from app import models, schemas, auth, demo, limits, uploads
 from app.chat import answer_question
 from app.dependencies import get_current_user
-from app.openai_client import Unavailable, question_clock
+from app.openai_client import Unavailable, question_clock, record_calls
 from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
+import asyncio
 import logging
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import UploadFile, File
-from app.processing.embedder import get_embedding, get_embeddings, make_passages
+from app.processing import embedder
+from app.processing.embedder import get_embedding, make_passages
 from app.processing.parser import read_blocks
 from app.processing.search import find_relevant_chunks
 from app.storage import make_storage
@@ -43,7 +46,8 @@ CORS = {
     "allow_methods": ["*"],
     "allow_headers": ["*"],
 }
-app.add_middleware(CORSMiddleware, **CORS)
+app.add_middleware(uploads.BodyLimit)
+app.add_middleware(CORSMiddleware, **CORS)  # the last one added is outermost, so a refused body gets the headers too
 
 @app.exception_handler(Exception)
 async def unhandled_error(request, exc):
@@ -56,6 +60,10 @@ async def unhandled_error(request, exc):
 async def openai_unavailable(request, exc):
     detail = "The answer service isn't responding. Try again in a minute."
     return JSONResponse({"code": "answer_unavailable", "detail": detail}, status_code=503)
+
+@app.exception_handler(limits.Refused)
+async def refused(request, exc):
+    return JSONResponse({"code": exc.code, "detail": exc.detail}, status_code=exc.status_code)
 
 @app.get("/")
 def home():
@@ -84,7 +92,8 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
     # 2. hash the password
     hashed_pwd = auth.hash_password(user_data.password)
     
-    # 3. create new user object
+    # 3. create new user object, unless today's new accounts are used up
+    limits.check_registrations(db)
     new_user = models.User(email=user_data.email, password_hash=hashed_pwd)
     
     # 4. save to postgres
@@ -118,6 +127,12 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
 from app.database import SessionLocal # import your session maker
+
+def get_embeddings(texts: list[str]) -> list[list[float]]:
+    """What process_document_task calls."""
+    uploads.check_passages(texts)
+    return embedder.get_embeddings(texts)
+
 def process_document_task(doc_id: int, storage_key: str):
     # create a fresh database session for this background thread
     db = SessionLocal()
@@ -166,35 +181,51 @@ def process_document_task(doc_id: int, storage_key: str):
         db.close() # always close your session
 
 
+# One document is read at a time in each server process, in the order they came. The rest stay "processing".
+reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="reader")
+
+def read_document(doc_id: int, storage_key: str, row_id: int):
+    """Reads it, then puts what that cost in the upload's row."""
+    with record_calls() as calls:
+        process_document_task(doc_id, storage_key)
+    with SessionLocal() as db:
+        limits.finish_upload(db, row_id, status=200, cost_usd=sum(c.cost_usd for c in calls))
+
+async def read_in_turn(*args):
+    # waiting here holds no thread of the pool the routes run in
+    await asyncio.wrap_future(reader.submit(read_document, *args))
+
 def safe_extension(filename: str | None) -> str:
     ext = os.path.splitext((filename or "").replace("\\", "/").rsplit("/", 1)[-1])[1].lower()
     return ext if re.fullmatch(r"\.[a-z0-9]{1,10}", ext) else ""
 
 @app.post("/documents/upload", response_model=schemas.DocumentOut)
-async def upload_document(
-    background_tasks: BackgroundTasks, # 
+def upload_document(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...), 
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
     # the client's filename never reaches the filesystem; only its extension does,
     # because the parser picks a reader by extension
-    storage_key = f"{current_user.id}/{uuid.uuid4().hex}{safe_extension(file.filename)}"
-    storage.save(storage_key, file.file)
-
-    new_doc = models.Document(
-        filename=file.filename,
-        storage_key=storage_key,
-        user_id=current_user.id
-    )
-    db.add(new_doc)
-    db.commit()
+    extension = safe_extension(file.filename)
+    uploads.check_file(file.file, extension)
+    storage_key = f"{current_user.id}/{uuid.uuid4().hex}{extension}"
+    new_doc, row_id = limits.take_upload(db, user=current_user, filename=file.filename, storage_key=storage_key)
+    try:
+        storage.save(storage_key, file.file)
+    except Exception:
+        db.delete(new_doc)
+        limits.finish_upload(db, row_id, status=500, cost_usd=0.0)
+        raise
     db.refresh(new_doc)
+    accepted = schemas.DocumentOut.model_validate(new_doc)
 
-    # new: trigger the background worker
-    background_tasks.add_task(process_document_task, new_doc.id, storage_key)
-
-    return new_doc
+    background_tasks.add_task(read_in_turn, new_doc.id, storage_key, row_id)
+    # FastAPI lets go of these two only after the background task, which may wait a while for its turn
+    file.file.close()
+    db.close()
+    return accepted
 
 @app.get("/documents", response_model=list[schemas.DocumentOut])
 def get_my_documents(
@@ -210,7 +241,10 @@ def search_documents(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    with log_request(db, route="search", document_id=search_data.document_id):
+    user_id = current_user.id
+    limits.check_question(search_data.query)
+    row_id = limits.take_account_question(db, user=current_user, route="search", document_id=search_data.document_id)
+    with log_request(db, route="search", row_id=row_id):
         # 1. turn the user's question into a vector
         query_vector = get_embedding(search_data.query)
 
@@ -218,7 +252,7 @@ def search_documents(
         relevant_chunks = find_relevant_chunks(
             db,
             query_vector,
-            user_id=current_user.id,
+            user_id=user_id,
             limit=search_data.limit
         )
         # copied out here: writing the log row ends the transaction, and each chunk would be read again
@@ -276,9 +310,12 @@ def chat_with_docs(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # numbers only: the question's text is never stored for a signed-in user
-    with log_request(db, route="chat", document_id=search_data.document_id) as entry:
-        entry.result = answer_question(db, search_data.query, user_id=current_user.id, doc_id=search_data.document_id)
+    user_id = current_user.id
+    limits.check_question(search_data.query)
+    # the row holds numbers only: the question's text is never stored for a signed-in user
+    row_id = limits.take_account_question(db, user=current_user, route="chat", document_id=search_data.document_id)
+    with log_request(db, route="chat", row_id=row_id) as entry:
+        entry.result = answer_question(db, search_data.query, user_id=user_id, doc_id=search_data.document_id)
     return entry.result
 
 
