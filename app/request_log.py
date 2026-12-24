@@ -16,7 +16,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models import Request
-from app.openai_client import Call, record_calls
+from app.openai_client import Call, Unavailable, record_calls
 
 log = logging.getLogger("docintel")
 
@@ -42,6 +42,8 @@ def log_request(db: Session, *, route: str, document_id: int | None = None, row_
             if isinstance(e, HTTPException):
                 status = e.status_code
                 error = type(e.__cause__ or e).__name__  # what went wrong, not "HTTPException"
+            elif isinstance(e, Unavailable):
+                status, error = 503, e.cause
             raise
         finally:
             ms_total = round((time.perf_counter() - start) * 1000)

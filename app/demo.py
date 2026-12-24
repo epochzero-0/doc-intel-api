@@ -8,13 +8,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request as HttpRequest
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints, field_validator
-from sqlalchemy import Date, case, cast, func, or_
+from sqlalchemy import Date, and_, case, cast, func, or_
 from sqlalchemy.orm import Session
 
 from app.chat import answer_question
 from app.database import get_db
 from app.limits import LimitReached, take_question, visitor_id
 from app.models import Document, Request, User
+from app.openai_client import question_clock
 from app.request_log import log_request
 
 router = APIRouter(tags=["demo"])
@@ -85,7 +86,7 @@ def list_demo_documents(db: Session = Depends(get_db)):
     return [{**row, "pdf_url": row["url"]} for row in DEMO_ROWS if row["id"] in documents]
 
 
-@router.post("/demo/chat")
+@router.post("/demo/chat", dependencies=[Depends(question_clock)])
 def ask_demo(body: DemoQuestion, request: HttpRequest, db: Session = Depends(get_db)):
     user_id, documents = demo_documents(db)
     document_id = documents.get(body.document)
@@ -113,8 +114,8 @@ def give_feedback(body: Feedback, db: Session = Depends(get_db)):
 
 
 # What /stats counts: a question that got an answer, a refusal or a server error. Not one a limit stopped,
-# nor one still being answered.
-COUNTED = or_(Request.status == 200, Request.status >= 500)
+# nor one still being answered, nor a passages-only search, which has no answer.
+COUNTED = and_(Request.route != "search", or_(Request.status == 200, Request.status >= 500))
 
 
 def _count(condition):

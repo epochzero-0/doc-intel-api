@@ -1,11 +1,13 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models, schemas, auth, demo
 from app.chat import answer_question
 from app.dependencies import get_current_user
+from app.openai_client import Unavailable, question_clock
 from app.request_log import log_request
 from fastapi.security import OAuth2PasswordRequestForm 
 import logging
@@ -34,6 +36,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(Unavailable)
+async def openai_unavailable(request, exc):
+    detail = "The answer service isn't responding. Try again in a minute."
+    return JSONResponse({"code": "answer_unavailable", "detail": detail}, status_code=503)
 
 @app.get("/")
 def home():
@@ -184,24 +191,26 @@ def get_my_documents(
     # only return documents belonging to the logged-in user
     return db.query(models.Document).filter(models.Document.user_id == current_user.id).all()
 
-@app.post("/documents/search", response_model=list[schemas.SearchResult])
+@app.post("/documents/search", response_model=list[schemas.SearchResult], dependencies=[Depends(question_clock)])
 def search_documents(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    # 1. turn the user's question into a vector
-    query_vector = get_embedding(search_data.query)
-    
-    # 2. find the most relevant chunks in the database
-    relevant_chunks = find_relevant_chunks(
-        db, 
-        query_vector, 
-        user_id=current_user.id, 
-        limit=search_data.limit
-    )
-    
-    return relevant_chunks
+    with log_request(db, route="search", document_id=search_data.document_id):
+        # 1. turn the user's question into a vector
+        query_vector = get_embedding(search_data.query)
+
+        # 2. find the most relevant chunks in the database
+        relevant_chunks = find_relevant_chunks(
+            db,
+            query_vector,
+            user_id=current_user.id,
+            limit=search_data.limit
+        )
+        # copied out here: writing the log row ends the transaction, and each chunk would be read again
+        return [{"content": c.content, "document_id": c.document_id, "chunk_index": c.chunk_index}
+                for c in relevant_chunks]
 
 @app.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
@@ -248,7 +257,7 @@ def get_document_status(
         "status": doc.status
     }
 
-@app.post("/documents/chat")
+@app.post("/documents/chat", dependencies=[Depends(question_clock)])
 def chat_with_docs(
     search_data: schemas.SearchQuery,
     db: Session = Depends(get_db),
