@@ -44,9 +44,13 @@ class FakeOpenAI:
                     "data": [{"object": "embedding", "index": i, "embedding": [0.1] * 1536}
                              for i, _ in enumerate(body["input"])]}
         if path.endswith("/chat/completions"):
+            content = self.answer
+            if "response_format" in body:  # the baseline asks for plain text
+                content = json.dumps({"working": "", "settled": True, "nearest": [1],
+                                      "answer": [{"text": self.answer, "passages": [1]}]})
             return {"id": "c", "object": "chat.completion", "created": 0, "model": body["model"],
                     "choices": [{"index": 0, "finish_reason": "stop",
-                                 "message": {"role": "assistant", "content": self.answer}}],
+                                 "message": {"role": "assistant", "content": content}}],
                     "usage": {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100}}
         verdict = self.verdict(body) if callable(self.verdict) else self.verdict
         return {"id": "r", "object": "response", "created_at": 0, "model": body["model"], "status": "completed",

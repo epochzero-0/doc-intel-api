@@ -11,6 +11,8 @@ import fitz
 import pytest
 
 from tests.conftest import TEST_DATABASE_URL
+from app.openai_client import cost_usd
+from app.processing import search
 from tests.fake_openai import OUT_OF_CREDITS, FakeOpenAI
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,14 +85,15 @@ def test_a_run_logs_what_was_found_and_no_passage_text(folder, openai, app_dir):
     done = ask(folder, openai, "--app-dir", str(app_dir))
     assert done.returncode == 0, done.stderr
     header, load, first, second = lines(folder)
-    assert header["models"] == ["gpt-4o", "text-embedding-3-small"] and header["finished"]
+    model = "gpt-4o" if app_dir == BASELINE else search.ANSWER_MODEL
+    assert header["models"] == sorted([model, "text-embedding-3-small"]) and header["finished"]
     assert header["code_hash"] == code_hash(app_dir) and header["split"] == "dev" and len(header["commit"]) == 40
     assert (load["kind"], load["doc"], load["passages"], load["tokens_in"]) == ("load", "singtel", 1, 10)
     assert first["gold"] == [{"found": True, "rank": 1}] and second["gold"] == [{"found": False, "rank": None}]
     assert first["passages"][0]["index"] == 0 and first["answer"] == openai.answer
-    assert first["tokens_in"] == 1010 and first["cost_usd"] == pytest.approx(0.0035 + 10 * 0.02 / 1e6)
+    assert first["tokens_in"] == 1010 and first["cost_usd"] == pytest.approx(cost_usd(model, 1000, 0, 100) + 10 * 0.02 / 1e6)
     assert "Manual work" not in (folder / "runs" / "trial-a.jsonl").read_text(encoding="utf-8")
-    prompt = openai.requests[-1][1]["messages"][0]["content"]
+    prompt = openai.requests[-1][1]["messages"][-1]["content"]
     assert "(File: singtel.pdf)" in prompt
 
 
