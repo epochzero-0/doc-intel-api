@@ -15,7 +15,7 @@ settle it, it tells you.
 | Typical wait | 1.4 seconds | 4.8 seconds |
 
 **[Try the demo](https://doc-intel-api.vercel.app/demo)** on a tax guide or a travel policy, no account needed ·
-[see the results](https://doc-intel-api.vercel.app/stats) · [use it from Claude or another AI assistant](#use-it-from-your-ai-assistant)
+[See the results](https://doc-intel-api.vercel.app/stats) · [Use it from your AI assistant](#use-it-from-your-ai-assistant)
 
 ![A question about commuting costs, the one page of a 62-page tax guide that settles it, the sentence, and the answer](docs/demo.gif)
 
@@ -26,8 +26,8 @@ More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what we
 
 ## Not only for insurance
 
-It takes PDF, Word and text files on any subject. A scanned PDF has to have text in it, not only pictures of pages. Nothing in the code that reads, searches and answers is about one
-subject.
+It takes PDF, Word and text files on any subject. A scanned PDF has to have text in it, not only pictures of pages. Nothing in
+the code that reads, searches and answers is about one subject.
 
 I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
 scooter in Bali and crashed, does this pay?" and it never says scooter. It says motorcycling, as item 14 of a list, and the
@@ -38,8 +38,8 @@ first version got 6.
 
 ## Use it from your AI assistant
 
-Doc Intel is also an MCP server. MCP is the open standard for giving an AI assistant tools. Add this address to Claude, or to
-another assistant that takes MCP servers by address. There's no sign-in:
+Doc Intel is also an MCP server. MCP is the open standard for giving an AI assistant tools. Add this address to any
+assistant that takes MCP servers by address. There's no sign-in:
 
 ```
 https://d2lsz7byx8f9wk.cloudfront.net/mcp
@@ -48,7 +48,7 @@ https://d2lsz7byx8f9wk.cloudfront.net/mcp
 Then ask about the tax guide or any of the policies. The assistant searches them through Doc Intel, writes the answer itself, and
 links to the page. The scores here are for Doc Intel's own answers, not for what an assistant writes.
 
-[How to add it to Claude](docs/mcp.md)
+[How to add it](docs/mcp.md)
 
 ## How it works
 
