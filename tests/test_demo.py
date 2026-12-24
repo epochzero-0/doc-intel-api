@@ -60,7 +60,7 @@ def rows():
 def test_documents_lists_uploaded_policies_in_the_files_order(client, demo_headers):
     add_document(client, demo_headers, DEMO_EMAIL, "etiqa.pdf", "x")
     add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", "x")
-    add_document(client, demo_headers, DEMO_EMAIL, "p463.pdf", "x")  # in the file, but not demo = yes
+    add_document(client, demo_headers, DEMO_EMAIL, "unlisted.pdf", "x")  # not in the file
     listed = client.get("/demo/documents").json()
     assert [d["id"] for d in listed] == ["singtel", "etiqa"]
     assert listed[0] == {

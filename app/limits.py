@@ -146,7 +146,7 @@ def take_upload(db: Session, *, user: User, filename: str, storage_key: str) -> 
     """Commits the document and a row for the upload, and returns the document and the row's id. The row outlives the
     document, so deleting one doesn't give an upload back. finish_upload() fills the row in."""
     account, user_id = account_id(user), user.id
-    exempt = is_demo_account(user)  # scripts/seed_demo.py uploads seven, and --replace needs both copies for a moment
+    exempt = is_demo_account(user)  # scripts/seed_demo.py uploads eight, and --replace needs both copies for a moment
     _lock(db)
     limit = None
     if not exempt:
