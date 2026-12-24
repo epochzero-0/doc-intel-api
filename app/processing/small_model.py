@@ -14,9 +14,9 @@ log = logging.getLogger("docintel")
 
 MODEL = "gpt-6-luna"
 EFFORT = "none"  # the lowest it takes; the default is medium
-# The most each may take of the question's 40 s. Of 700 calls each on dev, 99 in 100 took under 3.2 and 2.3 s. Rewording
-# gets longer: without it, a question in everyday words can miss its rule altogether.
-REWORD_S, RERANK_S = 5, 3
+# The most each may take of the question's 40 s. Of 700 calls each on dev, 99 in 100 took under 3.2 and 2.3 s. Both
+# get longer: without either one, a question can miss the rule that decides it.
+REWORD_S, RERANK_S = 5, 5
 MAX_WORDINGS = 3
 MAX_WORDING_CHARS = 300
 PICKS = 8  # how many passages the model puts in order
@@ -74,9 +74,12 @@ def attempt(step: str, seconds: float, work):
 
 
 def ask(step: str, system: str, user: str, form: dict):
-    reply = chat([{"role": "system", "content": system}, {"role": "user", "content": user}], step=step, model=MODEL,
-                 reasoning_effort=EFFORT, temperature=0, response_format=form)
-    if reply is None:  # now and then the model sends no content, for a question that works when asked again
+    for _ in range(2):  # now and then the model sends no content, for a question that works when asked again
+        reply = chat([{"role": "system", "content": system}, {"role": "user", "content": user}], step=step, model=MODEL,
+                     reasoning_effort=EFFORT, temperature=0, response_format=form)
+        if reply:
+            break
+    else:
         raise Unavailable("no_content")
     (values,) = json.loads(reply).values()
     if not isinstance(values, list):

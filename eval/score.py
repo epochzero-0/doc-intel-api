@@ -12,20 +12,22 @@ import runlog
 from runlog import Log, cited
 
 HAND = runlog.ROOT / "eval" / "hand_scores.csv"
+HAND_FINAL = runlog.ROOT / "eval" / "hand_scores_final.csv"
 HAND_COUNT, AGREE_NEEDED = 20, 18
 
 
-def hand_marks() -> list[dict]:
+def hand_marks(path=None) -> list[dict]:
     """The author's marks: correct and grounded as True, False, or None while empty."""
-    if not HAND.exists():
+    path = path or HAND
+    if not path.exists():
         return []
-    with HAND.open(encoding="utf-8-sig", newline="") as f:
+    with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     value = {"1": True, "0": False, "": None}
     for r in rows:
         for mark in ("correct", "grounded"):
             if r[mark].strip() not in value:
-                raise SystemExit(f"hand_scores.csv: {r['id']} has {r[mark]!r} for {mark}; a mark is 0 or 1")
+                raise SystemExit(f"{path.name}: {r['id']} has {r[mark]!r} for {mark}; a mark is 0 or 1")
             r[mark] = value[r[mark].strip()]
     return rows
 
@@ -102,9 +104,9 @@ def agreement(hand: list[dict], verdicts: dict[tuple[str, str], dict]) -> dict:
             "differ": [h["id"] for (h, _), ok in zip(pairs, both) if not ok]}
 
 
-def attempts() -> list[tuple[str, dict]]:
+def attempts(path=None) -> list[tuple[str, dict]]:
     """(rubric hash, agreement) for every rubric that marked all the answers the author did, oldest first."""
-    hand = hand_marks()
+    hand = hand_marks(path)
     if not hand or any(None in (h["correct"], h["grounded"]) for h in hand):
         return []
     verdicts, started = {}, {}
@@ -117,11 +119,11 @@ def attempts() -> list[tuple[str, dict]]:
     return [(r, agreement(hand, verdicts[r])) for r in sorted(whole, key=lambda r: (started[r], r))]
 
 
-def hand_agreement() -> dict | None:
+def hand_agreement(path=None) -> dict | None:
     """Under the current rubric. None until all the author's marks are in and the judge has marked the same answers."""
     import judge
 
-    return dict(attempts()).get(judge.rubric_hash())
+    return dict(attempts(path)).get(judge.rubric_hash())
 
 
 def load_questions() -> dict[str, dict]:

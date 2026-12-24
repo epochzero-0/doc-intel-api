@@ -1,9 +1,10 @@
-"""Write RESULTS.md from runs/. Nothing in it is typed by hand.
+"""Write RESULTS.md from runs/. Only the estimates in runs/unlogged.csv are typed by hand.
 
     python eval/report.py             write it
     python eval/report.py --verify    recompute it; exit 1 if RESULTS.md says anything else
 """
 import argparse
+import csv
 import difflib
 import sys
 
@@ -15,6 +16,7 @@ from score import names, of
 
 RESULTS = ROOT / "RESULTS.md"
 BUDGET_USD = 5.00
+REFUSED = "I don't have enough information in your documents to settle this."  # app/processing/search.py's REFUSAL
 ALSO_AGAINST = {"combined-dev": "answers-luna-dev"}  # besides the first run and the one before: the same answers, old search
 SPLITS = {"test": "Test questions", "dev": "Dev questions, used for tuning", "other": "The tax guide"}
 
@@ -155,6 +157,39 @@ def judge_section() -> list[str]:
             *rubric_versions(score.attempts())]
 
 
+def final_judge_section() -> list[str]:
+    match = score.hand_agreement(score.HAND_FINAL)
+    if not match:
+        return []
+    return ["", "### Ten more, from the final version", "",
+            f"The author marked {match['n']} answers from `final-dev`, two of each type of question. Both of the judge's marks "
+            f"match on **{match['both']} of {match['n']}**: correct on {match['correct']}, grounded on {match['grounded']}. "
+            f"They differ on {names(match['differ'])}.", "",
+            "These marks weren't fully blind. The author had heard the run's totals, and the judge's marks on up to two of "
+            "the ten had been given away in a working session."]
+
+
+def flag_section(runs: list[tuple[Log, dict]], questions: dict) -> list[str]:
+    """Runs of a version that has the API's `refused` flag: it is set when the answer opens with this sentence."""
+    rows = []
+    for log, verdicts in runs:
+        answers = log.of("question")
+        refused = {r["id"]: r["answer"].startswith(REFUSED) for r in answers}
+        if not verdicts or not any(refused.values()):
+            continue
+        no_answer = [r["id"] for r in answers if r["refuse"]]
+        rows.append([log.header["name"], of((sum(not verdicts[i]["refused"] for i in no_answer), len(no_answer))),
+                     of((sum(not refused[i] for i in no_answer), len(no_answer))),
+                     of((sum(verdicts[i]["refused"] and not refused[i] for i in refused), len(refused)))])
+    if not rows:
+        return []
+    return ["", "## Known limit: the `refused` flag", "",
+            "The API's `refused` can be false on a reply whose text says the document doesn't settle the question, so the demo "
+            "shows it as an answer. The tables above go by the judge, who reads the text.", "",
+            *table(["Run", "No-answer questions answered, by the judge", "The same, by the flag",
+                    "Judge says refused, flag says answered"], rows)]
+
+
 def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
     if len(tried) == 1:
         return ["One version of the rubric was tried."]
@@ -163,6 +198,15 @@ def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
             *table(["Rubric", "Both marks", "Correct", "Grounded", "Differ on"],
                    [[f"`{rubric}`", *(of((m[k], m["n"])) for k in ("both", "correct", "grounded")), names(m["differ"])]
                     for rubric, m in tried])]
+
+
+def unlogged() -> list[dict]:
+    """Spending no log holds, as {what, usd}: estimates."""
+    path = runlog.RUNS / "unlogged.csv"
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def render() -> str:
@@ -188,12 +232,16 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
-    lines += reading_section(logs) + searching_section(logs) + judge_section()
+    lines += reading_section(logs) + searching_section(logs) + judge_section() + final_judge_section()
+    lines += flag_section([(log, score.judged(log.header["name"])) for log in runs], questions)
 
-    total = sum(log.cost() for log in logs)
+    estimates = unlogged()
+    total = sum(log.cost() for log in logs) + sum(float(r["usd"]) for r in estimates)
+    label = "**All runs and the estimates**" if estimates else "**All runs**"
     lines += ["", "## Spent on OpenAI", "",
               *table(["What", "US$"], [*([f"`{log.path.name}`", f"{log.cost():.4f}"] for log in logs),
-                                       ["**All runs**", f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
+                                       *([r["what"], f"about {float(r['usd']):.2f}, estimate"] for r in estimates),
+                                       [label, f"**{total:.4f}** of {BUDGET_USD:.2f}"]])]
     return "\n".join(lines) + "\n"
 
 
