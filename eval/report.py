@@ -74,7 +74,18 @@ def judge_section() -> list[str]:
             f"**{match['both']} of {match['n']}**. It needs {score.AGREE_NEEDED}, so it {verdict}.", "",
             *table(["Mark", "Same"], [["Correct", of((match["correct"], match["n"]))],
                                       ["Grounded", of((match["grounded"], match["n"]))]]),
-            "", f"Answers where they differ: {names(match['differ'])}."]
+            "", f"Answers where they differ: {names(match['differ'])}.", "",
+            *rubric_versions(score.attempts())]
+
+
+def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
+    if len(tried) == 1:
+        return ["One version of the rubric was tried."]
+    return [f"{len(tried)} versions of the rubric were tried on these answers. Each later one was written after reading where "
+            "the one before differed, so its agreement is not a fresh test.", "",
+            *table(["Rubric", "Both marks", "Correct", "Grounded", "Differ on"],
+                   [[f"`{rubric}`", *(of((m[k], m["n"])) for k in ("both", "correct", "grounded")), names(m["differ"])]
+                    for rubric, m in tried])]
 
 
 def render() -> str:
@@ -88,7 +99,8 @@ def render() -> str:
     if runs:
         lines += ["", "- **Correct:** the answer states every point a right answer must, and none it mustn't. For a question the "
                   "document doesn't answer, correct is saying so.",
-                  "- **Grounded:** every claim is supported by the passage it cites.",
+                  "- **Grounded:** every claim is supported by the passage it cites. A plain refusal claims nothing, so it counts "
+                  "as grounded.",
                   "- **Recall@5:** the passages a right answer needs are in the first five found.",
                   "- **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.",
                   "- Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.",
