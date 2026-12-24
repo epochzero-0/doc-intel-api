@@ -14,7 +14,7 @@ from app.models import Document, Request
 from app.processing.embedder import get_embedding
 from app.processing.search import generate_answer
 from tests.conftest import register_and_login, upload
-from tests.test_demo import DEMO_EMAIL, QUERY, add_document, ask, demo_headers, rows  # noqa: F401
+from tests.test_demo import DEMO_EMAIL, QUERY, add_document, ask, demo_headers, no_grounded_check, rows  # noqa: F401
 
 LIMIT_S = 2.0
 SLACK_S = 1.0  # the database and this machine
