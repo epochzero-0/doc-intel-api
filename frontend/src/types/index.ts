@@ -130,6 +130,30 @@ export interface DemoAnswer {
 
 export type Thumbs = 1 | -1
 
+// GET /stats. A time or cost is null when there is nothing to compute it from.
+export interface StatsCounts {
+  questions: number
+  refused: number
+  errors: number
+  grounded_checked: number
+  grounded: number
+  p50_ms: number | null
+  p95_ms: number | null
+  cost_per_question_usd: number | null
+  thumbs_up: number
+  thumbs_down: number
+}
+
+// One UTC day, `date` as YYYY-MM-DD.
+export type StatsDay = StatsCounts & { date: string }
+
+export interface Stats {
+  days: number
+  totals: StatsCounts
+  daily: StatsDay[] // oldest first, including days with no questions
+  last_hour: { questions: number; errors: number }
+}
+
 // Each question keeps the policy it was asked about, so changing the policy leaves earlier answers alone.
 export interface DemoTurn {
   id: number
