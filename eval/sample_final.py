@@ -21,7 +21,7 @@ from runlog import ROOT, Log
 COUNT = 10
 REWORDED_FOR = {"q001", "q007", "q013", "q015", "q019", "q027", "q033", "q039", "q047", "q055", "q059", "q069", "q071", "q073", "q075"}
 REVIEW = ROOT / "eval" / "review-final.md"
-HAND = ROOT / "eval" / "hand_scores_final.csv"
+HAND = score.HAND_FINAL
 
 
 def pick(rows: list[dict]) -> list[dict]:
