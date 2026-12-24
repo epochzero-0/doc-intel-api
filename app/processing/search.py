@@ -42,7 +42,7 @@ def opening_chunks(db: Session, user_id: int, doc_id: int, n: int = OPENING_CHUN
 LIST_DEPTH = 50
 RANK_K = 10
 RERANK_DEPTH = 30  # how many of the merged list the small model reads
-KEPT_CHUNKS = 5 # matches given to the model with the steps on, besides the opening chunks
+KEPT_CHUNKS = 5  # matches given to the model with the steps on, besides the opening chunks
 
 
 @dataclass(frozen=True)
