@@ -187,6 +187,9 @@ export default function Landing() {
                     Try it with your own PDF
                   </ButtonLink>
                 )}
+                <ButtonLink to="/demo" size="lg" variant="ghost">
+                  Ask a real travel policy
+                </ButtonLink>
                 <ButtonAnchor href={REPO} size="lg" variant="ghost">
                   View on GitHub
                 </ButtonAnchor>
