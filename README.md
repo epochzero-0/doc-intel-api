@@ -7,9 +7,9 @@ settle it, it tells you.
 
 | | First version | Now |
 |---|---|---|
-| Reading the PDF | Cuts it into equal pieces, even in the middle of a rule | Keeps a rule together with its heading, its list and its page |
+| Reading the PDF | Cuts it into equal pieces, even in the middle of a sentence | Keeps each paragraph or list item with its heading and page |
 | Searching | By meaning, using only your words | By meaning and by keyword, and in the document's words too: "scooter" finds "motorcycling" |
-| Answering | GPT-4o reads the closest pieces and answers | A smaller model checks each rule against your question, then answers |
+| Answering | GPT-4o reads the closest pieces and answers | A smaller model first works out which parts apply to your situation, then answers |
 | **Right, out of 40** | 15 | **32** |
 | Cost of 1,000 questions | US$2.94 | US$0.92 |
 | Typical wait | 1.4 seconds | 4.8 seconds |
@@ -24,9 +24,9 @@ settle it, it tells you.
 More detail: [the problem](PROBLEM.md) · [every result](RESULTS.md) · [what went wrong on the way](CHALLENGES.md) ·
 [how it works, where it runs and what it costs](docs/architecture.md)
 
-## Any PDF, tested on hard ones
+## Not only for insurance
 
-It takes any PDF with text in it, and Word and text files. Nothing in the code that reads, searches and answers is about one
+It takes PDF, Word and text files on any subject. A scanned PDF has to have text in it, not only pictures of pages. Nothing in the code that reads, searches and answers is about one
 subject.
 
 I tested it on travel insurance policies because they're hard to search and anyone can check the answers. Ask one "I rented a
@@ -61,13 +61,14 @@ links to the page. The scores here are for Doc Intel's own answers, not for what
 5. **Answer.** The model first decides, rule by rule, whether it covers what the person described: is a scooter a motorcycle? Then
    it answers, and links each sentence to its passage. If the passages don't settle it, it says what's missing.
 
-Step 4 helped search the most. On 30 tuning questions, everything needed was found for 19 before it and 27 after.
+Picking the passages (step 4) made the biggest difference. Out of 30 practice questions, the passages needed were found for 19
+without it and 27 with it.
 
 ## How it was tested
 
-80 questions about seven travel policies, each checked against the policy. Eleven come from real complaints decided by the UK's
-Financial Ombudsman. Half were for tuning. The other half were kept aside and used twice: once for the first version, once for
-this one.
+80 questions about seven travel policies, each checked against the policy. Eleven come from real complaints to the UK's
+Financial Ombudsman, which settles disputes with insurers. I used 40 for practice while building. The other 40 were the test, and
+each version took it once.
 
 | 40 test questions | First version (basic search + GPT-4o) | Now |
 |---|---|---|
@@ -76,7 +77,8 @@ this one.
 | When the policy has the answer: said it couldn't tell | 25 of 30 | **5 of 30** |
 | When the policy has no answer: said so | 10 of 10 | 10 of 10 |
 
-So the first version's 15 flatter it. Ten of them came from saying "I can't tell", which is what it said to almost everything.
+The first version said "I can't tell" to almost everything. That was the right answer for the 10 questions the policy doesn't
+cover, and those are 10 of its 15.
 
 A second AI model marked the answers against [written rules](eval/rubric.md). I marked 20 by hand to check it, and it agreed on
 18. The costs and times are from the logs of the same runs. All of it is in [`RESULTS.md`](RESULTS.md).
@@ -148,5 +150,5 @@ python eval/report.py --verify
 ## Built with
 
 FastAPI, Postgres with pgvector, OpenAI, React and TypeScript. The API runs in Docker on one small AWS server, and the site on
-Vercel. A push to `main` runs the tests and puts the new version live. If someone changes the code that answers questions, the
-deploy stops until it has been scored again.
+Vercel. A push to `main` runs the tests and puts the new version live. If the code that answers questions has changed, it
+has to be scored again before it can go live.
