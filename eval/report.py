@@ -92,7 +92,12 @@ SEARCHES = {  # what each variant in searching.py is, for a reader
     "all but reword": "without the rewording",
     "rerank reads 20": "re-ranking the best 20",
     "rerank reads 40": "re-ranking the best 40",
+    "at once": "all four, with the question embedded and searched while it is reworded",
+    "at once, keyword only": "the rewordings searched by keyword and not by vector",
+    "at once, reads 20": "re-ranking the best 20",
+    "one keyword query": "what the app does: the rewordings by keyword only, in one query with the question",
 }
+SEQUENTIAL = "search-dev"  # its times leave out embedding the question; its costs, cache writes
 
 
 def searching_section(logs: list[Log]) -> list[str]:
@@ -104,8 +109,9 @@ def searching_section(logs: list[Log]) -> list[str]:
              "Compared on the dev questions the documents answer, by where the right passages land, with no answers written. "
              "Each row is compared with the one named beside it. The model reading the passages isn't fully repeatable, so the "
              "same search can move by a question or two. The app does all four, and gives the answering model seven passages: the "
-             "document's first two and the five best matches. The costs here leave out OpenAI's charge for writing its prompt cache, "
-             "at most a quarter more on what the small model reads; the runs above include it.", "",
+             f"document's first two and the five best matches. `{SEQUENTIAL}` ran one call after another. Its times leave out "
+             "embedding the question, about 0.4 s, and its costs leave out OpenAI's charge for writing its prompt cache, at most a "
+             "quarter more on what the small model reads. Every other log here includes both.", "",
              "The scooter question (\"I rented a scooter in Bali and crashed. Does my travel insurance pay?\") isn't one of the 40. "
              "Its column is the place of the motorcycling rule for DirectAsia, Etiqa and Singtel."]
     for log in logs:

@@ -1,16 +1,20 @@
 """Rewording and re-ranking, with a stand-in for the OpenAI client."""
 import json
+import threading
 import time
 from types import SimpleNamespace
 
 import httpx
 import openai
 import pytest
+from sqlalchemy import event
 
-from app import openai_client
+from app import chat, openai_client
+from app.database import engine
 from app.openai_client import Unavailable, record_calls, time_limit
 from app.processing import small_model
-from app.processing.search import Steps, select_context
+from app.processing.embedder import get_embedding
+from app.processing.search import Steps, select_context, start_rewording
 from app.processing.small_model import MAX_WORDINGS, attempt, rerank, reword
 from tests.conftest import register_and_login, upload
 from tests.test_search import FILLER, QUESTION, add_document, add_user, db, first_version, picked, vector  # noqa: F401
@@ -32,8 +36,8 @@ TIMEOUT = openai.APITimeoutError(REQUEST)
 
 @pytest.fixture
 def fake(monkeypatch):
-    """fake.searches, fake.passages and fake.embedding are what each step gets back: a value, or an error to raise."""
-    fake = SimpleNamespace(searches=["formal words"], passages=[1], embedding=vector(1), sent=[])
+    """fake.searches and fake.passages are what each step gets back: a value, or an error to raise."""
+    fake = SimpleNamespace(searches=["formal words"], passages=[1], sent=[])
 
     def give(value):
         if isinstance(value, Exception):
@@ -44,14 +48,14 @@ def fake(monkeypatch):
         fake.sent.append(kw)
         name = kw["response_format"]["json_schema"]["name"]
         value = give(getattr(fake, name))
-        content = value if isinstance(value, str) else json.dumps({name: value})
+        content = value if value is None or isinstance(value, str) else json.dumps({name: value})
         return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
                                choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
     def embeddings(**kw):
         fake.sent.append(kw)
         return SimpleNamespace(usage=SimpleNamespace(prompt_tokens=10),
-                               data=[SimpleNamespace(embedding=give(fake.embedding)) for _ in kw["input"]])
+                               data=[SimpleNamespace(embedding=vector(1)) for _ in kw["input"]])
 
     monkeypatch.setattr(openai_client, "client", SimpleNamespace(
         chat=SimpleNamespace(completions=SimpleNamespace(create=complete)),
@@ -65,7 +69,6 @@ def test_a_rewording_finds_what_the_question_does_not(db, fake):  # noqa: F811
     doc = add_document(db, user, FILLER + ["Motorcycling."], distances=[1, 2, 3, 4, 5, 6, 7, 8, 100])
     steps = Steps(keyword=True, reword=True)
     fake.searches = ["motorcycling"]
-    fake.embedding = vector(100)
     assert 8 in dict(picked(select_context(db, QUESTION, user, doc, "scooter?", steps)))
     fake.searches = []
     assert 8 not in dict(picked(select_context(db, QUESTION, user, doc, "scooter?", steps)))
@@ -81,7 +84,7 @@ def test_the_models_order_comes_first_and_the_rest_keep_theirs(fake):
     assert rerank("q", ["a", "b", "c", "d"]) == [2, 0, 1, 3]
 
 
-@pytest.mark.parametrize("reply", ["", "not json", "[]", "{}", '{"passages": 3}', '{"passages": "12"}', '{"passages": [[1]]}',
+@pytest.mark.parametrize("reply", [None, "", "not json", "[]", "{}", '{"passages": 3}', '{"passages": "12"}', '{"passages": [[1]]}',
                                    '{"passages": ["2", null, true, 1.5]}', '{"passages": []}', '{"passages": null}'])
 def test_a_malformed_ranking_keeps_the_merged_order(fake, reply):
     fake.passages = reply
@@ -92,15 +95,15 @@ def test_a_malformed_ranking_keeps_the_merged_order(fake, reply):
 def test_a_failing_step_never_fails_the_question(db, fake, error):  # noqa: F811
     user = add_user(db)
     doc = add_document(db, user, FILLER)
-    fake.searches = fake.passages = fake.embedding = error
+    fake.searches = fake.passages = error
     assert picked(select_context(db, QUESTION, user, doc, "zzz", ALL)) == [
         (0, "opening"), (1, "opening"), (2, "match"), (3, "match"), (4, "match"), (5, "match"), (6, "match")]
-    fake.searches = ["zzz too"]  # now only its embedding and the ranking fail
+    fake.searches = ["zzz too"]  # now only the ranking fails
     assert len(select_context(db, QUESTION, user, doc, "zzz", ALL)) == 7
 
 
 @pytest.mark.parametrize("error", [OUT_OF_CREDITS, BAD_KEY])
-@pytest.mark.parametrize("broken", ["searches", "embedding", "passages"])
+@pytest.mark.parametrize("broken", ["searches", "passages"])
 def test_no_credits_or_a_refused_key_does_fail_it(db, fake, error, broken):  # noqa: F811
     user = add_user(db)
     doc = add_document(db, user, FILLER)
@@ -127,7 +130,7 @@ def test_each_call_is_logged_under_its_own_step(db, fake):  # noqa: F811
     doc = add_document(db, user, FILLER)
     with record_calls() as calls:
         select_context(db, QUESTION, user, doc, "zzz", ALL)
-    assert [c.step for c in calls] == ["reword", "embed_reworded", "rerank"]
+    assert [c.step for c in calls] == ["reword", "rerank"]
     assert all(c.cost_usd > 0 for c in calls)
 
 
@@ -163,3 +166,83 @@ def test_the_app_runs_every_step_on_a_question(client, fake, monkeypatch):
     fake.searches = OUT_OF_CREDITS
     r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
     assert r.status_code == 503
+
+
+def slow(work, seconds):
+    def later(**kw):
+        time.sleep(seconds)
+        return work(**kw)
+    return later
+
+
+@pytest.fixture
+def slow_openai(fake, monkeypatch):
+    """Each call takes 0.4 s."""
+    openai_now = openai_client.client
+    openai_now.chat.completions.create = slow(openai_now.chat.completions.create, 0.4)
+    openai_now.embeddings.create = slow(openai_now.embeddings.create, 0.4)
+    monkeypatch.setattr(chat, "get_embedding", get_embedding)
+    monkeypatch.setattr("app.processing.search.STEPS", ALL)
+    return fake
+
+
+def test_the_question_is_embedded_while_it_is_reworded(db, slow_openai):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    start = time.monotonic()
+    with record_calls() as calls:
+        chat.answer_question(db, "zzz", user, doc)
+    assert time.monotonic() - start < 1.15  # three calls of 0.4 s, two of them at once
+    assert sorted(c.step for c in calls) == ["embed", "rerank", "reword"]
+
+
+def test_the_questions_clock_runs_in_the_thread(slow_openai):
+    start = time.monotonic()
+    with time_limit(0.1):
+        wordings = start_rewording("q")
+    assert wordings() == [] and time.monotonic() - start < 0.35
+
+
+def test_no_credits_in_the_thread_reaches_the_caller(slow_openai):
+    slow_openai.searches = OUT_OF_CREDITS
+    with record_calls() as calls, pytest.raises(Unavailable) as error:
+        start_rewording("q")()
+    assert error.value.cause == "insufficient_quota" and [c.error for c in calls] == ["insufficient_quota"]
+
+
+def test_only_the_callers_thread_uses_the_database(db, slow_openai):  # noqa: F811
+    user = add_user(db)
+    doc = add_document(db, user, FILLER)
+    threads = set()
+
+    def seen(*args):
+        threads.add(threading.get_ident())
+
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        chat.answer_question(db, "zzz", user, doc)
+    finally:
+        event.remove(engine, "before_cursor_execute", seen)
+    assert threads == {threading.get_ident()}
+
+
+def test_a_question_takes_one_database_connection(client, slow_openai):
+    headers = register_and_login(client, "a@example.com")
+    doc_id = upload(client, headers)
+    held, most = set(), []
+
+    def out(connection, record, proxy):
+        held.add(id(record))
+        most.append(len(held))
+
+    def back(connection, record):
+        held.discard(id(record))
+
+    event.listen(engine, "checkout", out)
+    event.listen(engine, "checkin", back)
+    try:
+        r = client.post("/documents/chat", headers=headers, json={"query": "launch code", "document_id": doc_id})
+    finally:
+        event.remove(engine, "checkout", out)
+        event.remove(engine, "checkin", back)
+    assert r.status_code == 200 and max(most) == 1

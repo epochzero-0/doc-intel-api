@@ -143,7 +143,8 @@ down, and these same two commands bring it back.
 | Limit | Value |
 |---|---|
 | Demo questions per visitor per day | 10 |
-| Demo spending on OpenAI per day | US$0.25 |
+| Demo spending on OpenAI per day, searches from Claude included | US$0.25 |
+| Searches from Claude (MCP) per day, everyone together | 30 |
 | Questions per account per day, `/documents/chat` and `/documents/search` together | 10 |
 | Spending on OpenAI per day, all accounts together | US$0.25 |
 | Uploads per account per day | 3 |

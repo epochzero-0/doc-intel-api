@@ -2,16 +2,21 @@
 fail a question. If one does, the search goes on without it, unless OpenAI is out of credits or refuses the key."""
 import json
 import logging
+import threading
+from concurrent.futures import Future
+from contextvars import copy_context
 
 import openai
 
-from app.openai_client import NO_CREDITS, Unavailable, _time_left, chat, embed, time_limit
+from app.openai_client import NO_CREDITS, Unavailable, _time_left, chat, time_limit
 
 log = logging.getLogger("docintel")
 
 MODEL = "gpt-6-luna"
 EFFORT = "none"  # the lowest it takes; the default is medium
-REWORD_S, EMBED_S, RERANK_S = 6, 4, 10  # the most each may take of the question's 40 s
+# The most each may take of the question's 40 s. Of 700 calls each on dev, 99 in 100 took under 3.2 and 2.3 s. Rewording
+# gets longer: without it, a question in everyday words can miss its rule altogether.
+REWORD_S, RERANK_S = 5, 3
 MAX_WORDINGS = 3
 MAX_WORDING_CHARS = 300
 PICKS = 8  # how many passages the model puts in order
@@ -71,10 +76,27 @@ def attempt(step: str, seconds: float, work):
 def ask(step: str, system: str, user: str, form: dict):
     reply = chat([{"role": "system", "content": system}, {"role": "user", "content": user}], step=step, model=MODEL,
                  reasoning_effort=EFFORT, temperature=0, response_format=form)
+    if reply is None:  # now and then the model sends no content, for a question that works when asked again
+        raise Unavailable("no_content")
     (values,) = json.loads(reply).values()
     if not isinstance(values, list):
         raise ValueError("not a list")
     return values
+
+
+def in_background(work):
+    """Starts work in a thread that shares this question's clock and its list of calls. Returns a function that waits for
+    the result, or raises what work raised. work must not touch the request's database session."""
+    done = Future()
+
+    def run():
+        try:
+            done.set_result(work())
+        except BaseException as e:
+            done.set_exception(e)
+
+    threading.Thread(target=copy_context().run, args=(run,), daemon=True).start()
+    return done.result
 
 
 def reword(question: str) -> list[str]:
@@ -83,10 +105,6 @@ def reword(question: str) -> list[str]:
         found = [" ".join(s.split())[:MAX_WORDING_CHARS] for s in ask("reword", REWORD, question, SEARCHES)]
         return [s for s in dict.fromkeys(found) if s and s != question][:MAX_WORDINGS]
     return attempt("reword", REWORD_S, work) or []
-
-
-def embed_wordings(wordings: list[str]) -> list[list[float]]:
-    return attempt("embed_reworded", EMBED_S, lambda: embed(wordings, step="embed_reworded")) or [] if wordings else []
 
 
 def rerank(question: str, passages: list[str]) -> list[int]:

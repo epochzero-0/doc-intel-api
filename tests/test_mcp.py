@@ -153,7 +153,8 @@ def test_the_question_itself_reaches_the_keyword_search(client, demo_headers, se
     asked = []
     monkeypatch.setattr(app_search, "STEPS", Steps(fill=True, keyword=True))
     real = app_search.keyword_ids
-    monkeypatch.setattr(app_search, "keyword_ids", lambda db, words, **k: asked.append(words) or real(db, words, **k))
+    monkeypatch.setattr(app_search, "keyword_ids", lambda db, texts, *more: (
+        asked.extend(texts) or real(db, texts, *more)))
     add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
     assert not search(question="What is rule number 80?").is_error
     assert asked == ["What is rule number 80?"]
@@ -176,7 +177,8 @@ def test_the_link_opens_the_page_when_it_is_known(client, singtel, search):  # n
 
 # --- isolation
 
-def test_another_users_file_named_like_a_demo_document_is_not_listed_or_found(tool, search, someone_elses):  # noqa: F811
+def test_another_users_file_named_like_a_demo_document_is_not_listed_or_found(
+        tool, search, someone_elses):  # noqa: F811
     assert tool("list_documents").structured_content == {"result": []}
     result = search(question=SECRET)
     assert "None can be searched" in error(result) and "pineapple" not in dump(result)
@@ -280,14 +282,32 @@ def test_the_small_models_calls_are_in_the_rows_cost_and_in_the_budget(
     monkeypatch.setattr(app_search, "STEPS", ALL_STEPS)
     assert not search().is_error
     row = rows()[-1]
-    # 2 embeddings of 10 tokens; 2 model calls of 1000 in and 100 out
-    cost = (20 * 0.02 + 2000 * 0.10 + 200 * 0.50) / 1e6
-    assert openai.count("/embeddings") == openai.count("/chat/completions") == 2
-    assert set(row.ms_steps) == {"embed", "reword", "embed_reworded", "rerank", "search"}
-    assert (row.tokens_in, row.tokens_out, row.cost_usd) == (2020, 200, pytest.approx(cost))
+    # an embedding of 10 tokens; 2 model calls of 1000 in and 100 out, the rewording's from its own thread
+    cost = (10 * 0.02 + 2000 * 0.10 + 200 * 0.50) / 1e6
+    assert (openai.count("/embeddings"), openai.count("/chat/completions")) == (1, 2)
+    assert set(row.ms_steps) == {"embed", "reword", "rerank", "search"}
+    assert (row.tokens_in, row.tokens_out, row.cost_usd) == (2010, 200, pytest.approx(cost))
 
     monkeypatch.setattr(limits, "USD_PER_DAY", limits.USD_HELD + cost / 2)
     assert "used its budget" in error(search())
+
+
+def test_the_rewording_runs_while_the_question_is_embedded(
+        client, demo_headers, search, openai, monkeypatch):  # noqa: F811
+    add_document(client, demo_headers, DEMO_EMAIL, "singtel.pdf", LONG)
+    monkeypatch.setattr(app_search, "STEPS", ALL_STEPS)
+    rewording, together = threading.Event(), []
+    real = openai.reply
+
+    def reply(path, body):
+        if path.endswith("/chat/completions"):
+            rewording.set()
+        elif not together:  # the question's own embedding, held until the rewording has been asked for
+            together.append(rewording.wait(timeout=3))
+        return real(path, body)
+    monkeypatch.setattr(openai, "reply", reply)
+    assert not search().is_error
+    assert together == [True]
 
 
 def test_a_search_still_returns_passages_when_the_small_model_fails(

@@ -23,7 +23,7 @@ from app.limits import QUESTION_CHARS, LimitReached, take_search
 from app.models import Chunk
 from app.openai_client import Unavailable, time_limit
 from app.processing.embedder import get_embedding
-from app.processing.search import select_context
+from app.processing.search import select_context, start_rewording
 from app.request_log import log_request
 
 mcp = MCPServer(
@@ -55,8 +55,10 @@ class SearchResult(BaseModel):
 def find_passages(db: Session, question: str, *, user_id: int, doc_id: int) -> list[Chunk]:
     """The passages the app's own answer would be written from, in the same order. Keep it in step with
     chat.answer_question(); tests/test_mcp.py compares the two."""
-    return [c for c, _ in select_context(
-        db, get_embedding(question), user_id=user_id, doc_id=doc_id, question=question)]
+    wordings = start_rewording(question)  # runs while the question is embedded
+    picked = select_context(
+        db, get_embedding(question), user_id=user_id, doc_id=doc_id, question=question, wordings=wordings)
+    return [c for c, _ in picked]
 
 
 def pdf_link(url: str, page: int | None) -> str:
@@ -96,7 +98,8 @@ def search_document(
             with log_request(db, route="mcp", row_id=row_id) as entry:
                 chunks = find_passages(db, question, user_id=user_id, doc_id=document_id)
                 passages = [
-                    Passage(text=c.content, page=c.page_start, section=c.section, link=pdf_link(row["url"], c.page_start))
+                    Passage(text=c.content, page=c.page_start, section=c.section,
+                            link=pdf_link(row["url"], c.page_start))
                     for c in chunks]
                 entry.result = {"refused": None, "metadata": {"chunks": [{"id": c.id} for c in chunks]}}
         except Unavailable:

@@ -9,20 +9,20 @@ const REPO = 'https://github.com/epochzero-0/doc-intel-api'
 
 const steps = [
   {
-    title: 'Upload',
-    body: 'PDF, DOCX or TXT. The text is pulled out and cut into 800-character chunks that overlap by 100, so a sentence split at one boundary is whole in the next chunk.',
+    title: 'Read',
+    body: 'Your PDF, DOCX or TXT is split into passages that keep their heading, and the sentence that opens a list stays with its items. "Motorcycling" alone says nothing. Under "This policy does not cover" it does.',
   },
   {
-    title: 'Embed',
-    body: 'Each chunk becomes a vector with OpenAI text-embedding-3-small and is stored in Postgres with pgvector.',
+    title: 'Search',
+    body: 'Your question is searched as you typed it, by meaning and by keyword. A small model also rewrites it in the words a formal document would use, so "scooter" can find "motorcycling".',
   },
   {
-    title: 'Retrieve',
-    body: 'Your question is embedded the same way. The chunks closest to it by cosine distance come back in rank order, and you see them.',
+    title: 'Sort',
+    body: 'A small model reads the best 30 passages and puts the ones that settle the question first. The top five go on, with the opening of the document when you ask about one.',
   },
   {
     title: 'Answer',
-    body: "GPT-4o writes from the three closest chunks, plus the document's opening when you ask about one document, and cites each by number. If they don't hold the answer, it says so.",
+    body: "Another call writes the answer from those passages only and cites each one by number. If they don't settle the question, it says so and gives the closest rule it found.",
   },
 ]
 
@@ -140,7 +140,7 @@ export default function Landing() {
                   View on GitHub
                 </ButtonAnchor>
               </div>
-              <p className="text-sm text-muted">Free. PDF, DOCX or TXT. Only your account can see your documents.</p>
+              <p className="text-sm text-muted">Free. PDF, DOCX or TXT, up to 5 MB and 100 pages. Only your account can see your documents.</p>
             </div>
           </div>
 
@@ -154,8 +154,7 @@ export default function Landing() {
                 What happens to a question
               </h2>
               <p className="max-w-prose text-muted">
-                Four steps, and the third one is on screen: the passages panel shows what the search returned before
-                you read the answer.
+                Four steps. The passages panel shows what the answer was written from, so you can check it.
               </p>
             </div>
             <ol className="grid gap-px overflow-hidden rounded border border-line bg-line sm:grid-cols-2">
