@@ -8,14 +8,14 @@ from contextvars import copy_context
 
 import openai
 
-from app.openai_client import NO_CREDITS, Unavailable, _time_left, chat, embed, time_limit
+from app.openai_client import NO_CREDITS, Unavailable, _time_left, chat, time_limit
 
 log = logging.getLogger("docintel")
 
 MODEL = "gpt-6-luna"
 EFFORT = "none"  # the lowest it takes; the default is medium
-# The most each may take of the question's 40 s. On dev, 19 in 20 took under 3.1, 0.5 and 2.0 s.
-REWORD_S, EMBED_S, RERANK_S = 3.5, 1.5, 3
+# The most each may take of the question's 40 s. On dev, 19 in 20 took under 3.1 and 2.0 s.
+REWORD_S, RERANK_S = 3.5, 3
 MAX_WORDINGS = 3
 MAX_WORDING_CHARS = 300
 PICKS = 8  # how many passages the model puts in order
@@ -75,6 +75,8 @@ def attempt(step: str, seconds: float, work):
 def ask(step: str, system: str, user: str, form: dict):
     reply = chat([{"role": "system", "content": system}, {"role": "user", "content": user}], step=step, model=MODEL,
                  reasoning_effort=EFFORT, temperature=0, response_format=form)
+    if reply is None:  # now and then the model sends no content, for a question that works when asked again
+        raise Unavailable("no_content")
     (values,) = json.loads(reply).values()
     if not isinstance(values, list):
         raise ValueError("not a list")
@@ -102,10 +104,6 @@ def reword(question: str) -> list[str]:
         found = [" ".join(s.split())[:MAX_WORDING_CHARS] for s in ask("reword", REWORD, question, SEARCHES)]
         return [s for s in dict.fromkeys(found) if s and s != question][:MAX_WORDINGS]
     return attempt("reword", REWORD_S, work) or []
-
-
-def embed_wordings(wordings: list[str]) -> list[list[float]]:
-    return attempt("embed_reworded", EMBED_S, lambda: embed(wordings, step="embed_reworded")) or [] if wordings else []
 
 
 def rerank(question: str, passages: list[str]) -> list[int]:

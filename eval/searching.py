@@ -34,10 +34,12 @@ VARIANTS = {
     "all but reword": ("+ rerank", "fill keyword rerank", {}),
     "rerank reads 20": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 20}),
     "rerank reads 40": ("+ rerank", "fill keyword reword rerank", {"RERANK_DEPTH": 40}),
-    # Once the calls that don't need each other ran at once
+    # Once the calls that don't need each other ran at once. All but the last ran on the commit in their log, where the
+    # rewordings were searched by vector too: "at once, keyword only" won, and the code for the others is gone.
     "at once": (None, "fill keyword reword rerank", {}),
-    "at once, keyword only": ("at once", "fill keyword reword rerank", {"NEAR_WORDINGS": False}),
+    "at once, keyword only": ("at once", "fill keyword reword rerank", {}),
     "at once, reads 20": ("at once", "fill keyword reword rerank", {"RERANK_DEPTH": 20}),
+    "one keyword query": (None, "fill keyword reword rerank", {}),
 }
 
 

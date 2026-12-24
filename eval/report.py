@@ -95,6 +95,7 @@ SEARCHES = {  # what each variant in searching.py is, for a reader
     "at once": "all four, with the question embedded and searched while it is reworded",
     "at once, keyword only": "the rewordings searched by keyword and not by vector",
     "at once, reads 20": "re-ranking the best 20",
+    "one keyword query": "what the app does: the rewordings by keyword only, in one query with the question",
 }
 SEQUENTIAL = "search-dev"  # its times leave out embedding the question; its costs, cache writes
 

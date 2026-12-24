@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, defer
 from app import models
 from app.openai_client import Unavailable, chat
 from app.processing.fulltext import keyword_ids
-from app.processing.small_model import embed_wordings, in_background, rerank, reword
+from app.processing.small_model import in_background, rerank, reword
 
 def find_relevant_chunks(db: Session, query_vector: list, user_id: int, doc_id: int = None, limit: int = 3):
     query = db.query(models.Chunk).join(models.Document).filter(
@@ -42,7 +42,6 @@ def opening_chunks(db: Session, user_id: int, doc_id: int, n: int = OPENING_CHUN
 LIST_DEPTH = 50
 RANK_K = 10
 RERANK_DEPTH = 30  # how many of the merged list the small model reads
-NEAR_WORDINGS = True  # the rewordings are searched by vector too, not by keyword alone
 KEPT_CHUNKS = 5 # matches given to the model with the steps on, besides the opening chunks
 
 
@@ -52,7 +51,7 @@ class Steps:
     eval/searching.py scores them one at a time."""
     fill: bool = False  # an opening passage doesn't use up a match's place
     keyword: bool = False  # Postgres full-text search as well
-    reword: bool = False  # search again with the question in a formal document's words
+    reword: bool = False  # and the keyword search again with the question in a formal document's words
     rerank: bool = False  # a small model puts the best RERANK_DEPTH in order
 
 
@@ -81,20 +80,13 @@ def ranked_chunks(db: Session, query_vector: list, user_id: int, doc_id: int | N
                   skip: set[int] = frozenset(), wordings=None):
     """The best RERANK_DEPTH passages found, leaving out the ones in skip, best first. The database is read while OpenAI
     works, always from this thread: a session can't be shared."""
-    def near(vector):
-        return nearest_ids(db, vector, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH)
-
-    def matching(words):
-        return keyword_ids(db, words, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH) if steps.keyword else []
-
     wordings = wordings or start_rewording(question, steps)
-    by_vector, by_keyword = [near(query_vector)], [matching(question)]
-    texts = wordings()
-    vectors = in_background(lambda: embed_wordings(texts if NEAR_WORDINGS else []))
-    by_keyword += [matching(words) for words in texts]
-    by_vector += [near(vector) for vector in vectors()]
+    rankings = [nearest_ids(db, query_vector, user_id, doc_id, LIST_DEPTH)]
+    texts = [question, *wordings()]
+    if steps.keyword:
+        rankings += keyword_ids(db, texts, user_id, doc_id, LIST_DEPTH)
 
-    ids = [i for i in merge_ranks(by_vector + by_keyword) if i not in skip][:RERANK_DEPTH]
+    ids = [i for i in merge_ranks(rankings) if i not in skip][:RERANK_DEPTH]
     found = {c.id: c for c in db.query(models.Chunk).options(defer(models.Chunk.embedding)).filter(models.Chunk.id.in_(ids))}
     ranked = [found[i] for i in ids if i in found]  # a document can be deleted in between
     return [ranked[i] for i in rerank(question, [c.content for c in ranked])] if steps.rerank else ranked
