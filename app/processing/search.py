@@ -44,8 +44,8 @@ def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = 
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
 
 
-ANSWER_MODEL = "gpt-6-luna"
-ANSWER_OPTIONS = {"reasoning_effort": "none"}
+ANSWER_MODEL = "gpt-4o"
+ANSWER_OPTIONS = {"temperature": 0}
 
 ANSWER_RULES = """You answer questions about documents, using numbered passages cut from them. You see only these passages, never the whole document.
 
