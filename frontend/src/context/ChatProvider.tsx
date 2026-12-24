@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { chatApi } from '../api/chat'
-import { errorMessage } from '../api/errors'
+import { errorMessage, worthRetrying } from '../api/errors'
 import type { AskMode, SearchResult, Turn } from '../types'
 import { ChatContext } from './chat'
 
@@ -111,7 +111,7 @@ export function ChatProvider({ userId, children }: { userId?: number; children: 
         .then(() => patch(turn.id, { status: 'done' }))
         .catch((e) => {
           const message = errorMessage(e, turn.mode === 'passages' ? 'Search failed.' : 'Could not get an answer.')
-          patch(turn.id, { status: 'error', error: message })
+          patch(turn.id, { status: 'error', error: message, canRetry: worthRetrying(e) })
           toast.error(message)
         })
     },
@@ -135,7 +135,7 @@ export function ChatProvider({ userId, children }: { userId?: number; children: 
     (turnId: number) => {
       const old = turns.find((t) => t.id === turnId)
       if (!old) return
-      const turn: Turn = { ...old, passages: null, answer: undefined, sources: undefined, error: undefined, status: 'working' }
+      const turn: Turn = { ...old, passages: null, answer: undefined, sources: undefined, error: undefined, canRetry: undefined, status: 'working' }
       patch(turnId, turn)
       setActiveTurnId(turnId)
       run(turn)

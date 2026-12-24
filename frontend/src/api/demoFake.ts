@@ -41,7 +41,7 @@ const chunk = (over: Partial<DemoChunk> = {}): DemoChunk => ({
 })
 const schedule = chunk({ id: 3466, chunk_index: 5, content: 'Schedule of Benefits…', page: 2, section: 'Schedule of Benefits' })
 
-let remaining = 20
+let remaining = 10
 let requests = 0
 
 function reply(over: Partial<DemoAnswer>, chunks: DemoChunk[]): DemoAnswer {
@@ -72,7 +72,7 @@ const refusal = (chunks: DemoChunk[]) =>
 const errors: Record<string, [number, unknown]> = {
   visitor_limit: [
     429,
-    { code: 'visitor_limit', detail: "You've asked today's 20 questions. The count resets at midnight UTC." },
+    { code: 'visitor_limit', detail: "You've asked today's 10 questions. The count resets at midnight UTC." },
   ],
   demo_limit: [429, { code: 'demo_limit', detail: 'The demo has used its budget for today. It resets at midnight UTC.' }],
   answer_unavailable: [

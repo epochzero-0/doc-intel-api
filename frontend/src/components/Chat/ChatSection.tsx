@@ -34,9 +34,11 @@ function TurnView({ turn, names, onShowPassages }: { turn: Turn; names: Map<numb
       {turn.status === 'error' && (
         <div role="alert" className="grid gap-2 rounded border border-bad/30 bg-bad-soft p-3 text-sm text-bad">
           <p>{turn.error}</p>
-          <Button variant="ghost" size="sm" className="justify-self-start bg-paper" disabled={isWorking} onClick={() => retry(turn.id)}>
-            Try again
-          </Button>
+          {turn.canRetry !== false && (
+            <Button variant="ghost" size="sm" className="justify-self-start bg-paper" disabled={isWorking} onClick={() => retry(turn.id)}>
+              Try again
+            </Button>
+          )}
         </div>
       )}
 
@@ -220,6 +222,7 @@ export default function ChatSection({ onShowPassages, onShowLibrary }: { onShowP
           id="question"
           type="text"
           autoComplete="off"
+          maxLength={500}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={readyDocs.length === 0}
