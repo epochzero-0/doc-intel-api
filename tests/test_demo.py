@@ -13,6 +13,12 @@ DEMO_EMAIL = "demo@example.com"
 QUERY = "Is a scooter crash covered?"
 
 
+@pytest.fixture(autouse=True)
+def no_grounded_check(monkeypatch):
+    """1 in 5 answers would start one, and it calls OpenAI. tests/test_grounded.py turns it back on."""
+    monkeypatch.setattr(demo, "CHECK_SHARE", 0.0)
+
+
 @pytest.fixture
 def demo_headers(client, monkeypatch):
     monkeypatch.setenv("DEMO_USER_EMAIL", DEMO_EMAIL)

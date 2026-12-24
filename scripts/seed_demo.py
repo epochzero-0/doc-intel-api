@@ -2,6 +2,7 @@
 
     python scripts/fetch_corpus.py                                     download the PDFs first
     python scripts/seed_demo.py --api http://localhost:8002 --register   the first time
+    python scripts/seed_demo.py --api http://localhost:8002 --register-only   the account and no documents
     python scripts/seed_demo.py --api http://localhost:8002              again: uploads only what's missing
     python scripts/seed_demo.py --api http://localhost:8002 --replace    a new copy of each, then the old one goes
 
@@ -143,6 +144,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--api", required=True, help="the API's address")
     parser.add_argument("--register", action="store_true", help="make the demo account first")
+    parser.add_argument("--register-only", action="store_true", help="make the account, check that its password works, stop")
     parser.add_argument("--replace", action="store_true", help="upload a new copy of what's already there")
     args = parser.parse_args()
 
@@ -158,9 +160,12 @@ def main() -> int:
     try:
         with httpx.Client(base_url=args.api.rstrip("/"), timeout=60) as client:
             api = Api(client, email, password)
-            if args.register:
+            if args.register or args.register_only:
                 api.register()
             api.login()
+            if args.register_only:
+                print("the account is yours: its password works")
+                return 0
             return seed(api, rows, args.replace)
     except Stop as e:
         print(f"stopped: {e}")
