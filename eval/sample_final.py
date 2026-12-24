@@ -55,7 +55,9 @@ def main(argv=None) -> int:
     picked = pick(rows)
     cards = [sample.card(i, r, questions[r["id"]], docs[r["doc"]], runlog.cited_passages(r)) for i, r in enumerate(picked, 1)]
     intro = sample.INTRO.format(n=len(picked)).replace("hand_scores.csv", HAND.name).split("A passage is shown")[0]
-    intro += "A passage starts with the headings above it, and a table row is written with | between its columns."
+    intro += "A passage starts with the headings above it, and a table row is written with | between its columns.\n\n"
+    intro += (f"Two answers from each type of question. The sample leaves out the {len(REWORDED_FOR)} questions the prompt was reworded "
+              "for, and refusals that cite nothing.")
     review.write_text("\n\n".join([intro, *cards]) + "\n", encoding="utf-8", newline="\n")
     with hand.open("w", encoding="utf-8", newline="") as f:
         out = csv.DictWriter(f, sample.FIELDS, lineterminator="\n")
