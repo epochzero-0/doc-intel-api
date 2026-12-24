@@ -25,7 +25,7 @@ function announcement(turn: DemoTurn | undefined) {
 }
 
 export default function Demo() {
-  const { policies, turns, current, ask,retry, remaining, isWorking } = useDemo()
+  const { policies, turns, current, ask, retry, remaining, isWorking } = useDemo()
   const [policyId, setPolicyId] = useState('')
   const [question, setQuestion] = useState('')
   const resultsRef = useRef<HTMLElement>(null)
