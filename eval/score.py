@@ -102,21 +102,26 @@ def agreement(hand: list[dict], verdicts: dict[tuple[str, str], dict]) -> dict:
             "differ": [h["id"] for (h, _), ok in zip(pairs, both) if not ok]}
 
 
-def hand_agreement() -> dict | None:
-    """None until all the author's marks are in and the judge has marked the same answers."""
-    import judge
-
+def attempts() -> list[tuple[str, dict]]:
+    """(rubric hash, agreement) for every rubric that marked all the answers the author did, oldest first."""
     hand = hand_marks()
     if not hand or any(None in (h["correct"], h["grounded"]) for h in hand):
-        return None
-    verdicts = {}
+        return []
+    verdicts, started = {}, {}
     for run in {h["run"] for h in hand}:
-        path = judge.judge_log(run)
-        if path.exists():
-            verdicts.update({(run, r["id"]): r for r in Log.read(path).of("verdict")})
-    if any((h["run"], h["id"]) not in verdicts for h in hand):
-        return None
-    return agreement(hand, verdicts)
+        for path in runlog.RUNS.glob(f"judge-{run}.*.jsonl"):
+            log, rubric = Log.read(path), path.name.split(".")[-2]
+            verdicts.setdefault(rubric, {}).update({(run, r["id"]): r for r in log.of("verdict")})
+            started[rubric] = min(started.get(rubric, "~"), log.header.get("started", ""))
+    whole = [r for r in verdicts if all((h["run"], h["id"]) in verdicts[r] for h in hand)]
+    return [(r, agreement(hand, verdicts[r])) for r in sorted(whole, key=lambda r: (started[r], r))]
+
+
+def hand_agreement() -> dict | None:
+    """Under the current rubric. None until all the author's marks are in and the judge has marked the same answers."""
+    import judge
+
+    return dict(attempts()).get(judge.rubric_hash())
 
 
 def load_questions() -> dict[str, dict]:

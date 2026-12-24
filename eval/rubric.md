@@ -22,6 +22,9 @@ For each point, in the order given, `stated` is true if the answer says it, in a
 For each point, in the order given, `stated` is true if the answer says it or clearly implies it. Saying the opposite, or
 mentioning the topic, is not stating it.
 
+- These points are wrong replies to the question. An amount or time limit listed here is stated only if the answer gives
+  it as its reply. A rate or a maximum mentioned while working out a different reply isn't stated.
+
 ## 3. Refused
 
 `refused` is true if the answer's message is that the document doesn't answer this question or can't settle it.
@@ -41,6 +44,7 @@ say so.
 - If the answer cites no passage at all, its claims are not supported.
 - A claim is supported only if the passage gives the whole of it. A list item whose passage doesn't show whether the list
   is of things covered or things excluded doesn't support "this is excluded".
-- Not claims: that the document or the passages don't mention something, advice such as "contact your insurer", a
-  repeat of the question, and the list of source files.
+- Not claims: that the document or the passages don't mention something, a description of what they are about in general
+  given to explain a refusal, advice such as "contact your insurer", a repeat of the question, and the list of source
+  files. A rule, amount or condition is a claim even inside a refusal.
 - An answer with no claims gets an empty list.

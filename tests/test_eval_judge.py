@@ -207,6 +207,17 @@ def test_agreement_needs_both_marks(results):
     score.HAND.write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,1,\nq002,baseline-dev,0,0,\n", encoding="utf-8")
     assert score.hand_agreement() == {"n": 2, "both": 1, "correct": 2, "grounded": 1, "differ": ["q002"]}
     assert "**1 of 2**. It needs 18, so it fails" in report.render()
+    assert "One version of the rubric was tried." in report.render()
+
+
+def test_an_earlier_rubric_is_reported_too(results):
+    score.HAND.write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,1,\nq002,baseline-dev,0,0,\n", encoding="utf-8")
+    old = runlog.Log(results / "runs" / "judge-baseline-dev.0ldrub1c.jsonl", {"kind": "judge", "started": "", "finished": None},
+                     [{"kind": "verdict", "id": i, "correct": False, "grounded": False, "cost_usd": 0} for i in ("q001", "q002")])
+    old.save()
+    text = report.render()
+    assert "2 versions of the rubric" in text and "| `0ldrub1c` | 1 of 2 | 1 of 2 | 1 of 2 | 1 (q001) |" in text
+    assert "**1 of 2**" in text and text.index("0ldrub1c` | 1") < text.index(f"`{judge.rubric_hash()}` |")
 
 
 def test_a_mark_that_is_not_0_or_1_is_an_error(results):
