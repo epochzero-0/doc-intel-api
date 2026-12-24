@@ -138,7 +138,7 @@ export default function Results() {
         <div className={css.score}>
           <h2 id="score">It got {RIGHT.now} of 40 right.</h2>
           <p className="text-muted">
-            40 questions about real travel policies. The first version got {RIGHT.before}.{' '}
+            40 questions about real travel policies. The first version, a basic search plus GPT-4o, got {RIGHT.before}.{' '}
             <Link className={css.link} to="/stats">
               See the results
             </Link>
