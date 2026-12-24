@@ -1,0 +1,156 @@
+{"kind": "reading", "name": "reading-dev", "split": "dev", "commit": "656c0c544f7223f872aae772040328eb0644f056", "code_hash": "5f7d0b112d64fdaa519b0f5052414e8ca94a3d44d6de2ad43076074e1fd01222", "started": "2026-12-24T08:49:49+00:00", "finished": "2026-12-24T08:50:57+00:00"}
+{"kind": "ranks", "variant": "400 characters", "id": "q001", "doc": "singtel", "passages": 117, "vector": [9], "keyword": [33], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q003", "doc": "singtel", "passages": 117, "vector": [null], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q005", "doc": "singtel", "passages": 117, "vector": [2], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q007", "doc": "etiqa", "passages": 518, "vector": [2, 101], "keyword": [5, null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q011", "doc": "directasia", "passages": 292, "vector": [4], "keyword": [11], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q013", "doc": "etiqa", "passages": 518, "vector": [18], "keyword": [12], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q015", "doc": "hsbc", "passages": 179, "vector": [9], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q017", "doc": "hsbc", "passages": 179, "vector": [4, 22], "keyword": [2, 9], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q021", "doc": "directasia", "passages": 292, "vector": [3], "keyword": [36], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q023", "doc": "etiqa", "passages": 518, "vector": [null], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q025", "doc": "directasia", "passages": 292, "vector": [3], "keyword": [5], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q027", "doc": "fwd", "passages": 408, "vector": [1], "keyword": [24], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q029", "doc": "directasia", "passages": 292, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q031", "doc": "etiqa", "passages": 518, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q033", "doc": "directasia", "passages": 292, "vector": [1, 67], "keyword": [2, null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q041", "doc": "etiqa", "passages": 518, "vector": [14], "keyword": [50], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q043", "doc": "sc", "passages": 185, "vector": [26], "keyword": [66], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q045", "doc": "hsbc", "passages": 179, "vector": [1], "keyword": [6], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q047", "doc": "fwd", "passages": 408, "vector": [16], "keyword": [28], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q049", "doc": "fwd", "passages": 408, "vector": [1], "keyword": [11], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q051", "doc": "hsbc", "passages": 179, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q053", "doc": "hsbc", "passages": 179, "vector": [3, 139], "keyword": [5, 25], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q055", "doc": "fwd", "passages": 408, "vector": [1, 132], "keyword": [6, 138], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q061", "doc": "fwd", "passages": 408, "vector": [1], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q063", "doc": "etiqa", "passages": 518, "vector": [109], "keyword": [18], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q065", "doc": "etiqa", "passages": 518, "vector": [6], "keyword": [7], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q067", "doc": "directasia", "passages": 292, "vector": [null], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q069", "doc": "fwd", "passages": 408, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "400 characters", "id": "q071", "doc": "hsbc", "passages": 179, "vector": [2, 7], "keyword": [1, 5], "found": false}
+{"kind": "ranks", "variant": "400 characters", "id": "q073", "doc": "etiqa", "passages": 518, "vector": [33, null], "keyword": [6, null], "found": false}
+{"kind": "spent", "variant": "400 characters", "cost_usd": 0.0026016}
+{"kind": "ranks", "variant": "800 characters", "id": "q001", "doc": "singtel", "passages": 76, "vector": [20], "keyword": [21], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q003", "doc": "singtel", "passages": 76, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q005", "doc": "singtel", "passages": 76, "vector": [2], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q007", "doc": "etiqa", "passages": 315, "vector": [1, 5], "keyword": [7, 19], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q011", "doc": "directasia", "passages": 183, "vector": [2], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q013", "doc": "etiqa", "passages": 315, "vector": [15], "keyword": [17], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q015", "doc": "hsbc", "passages": 118, "vector": [4], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q017", "doc": "hsbc", "passages": 118, "vector": [2, 19], "keyword": [1, 12], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q021", "doc": "directasia", "passages": 183, "vector": [3], "keyword": [33], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q023", "doc": "etiqa", "passages": 315, "vector": [13], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q025", "doc": "directasia", "passages": 183, "vector": [1], "keyword": [4], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q027", "doc": "fwd", "passages": 331, "vector": [1], "keyword": [10], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q029", "doc": "directasia", "passages": 183, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q031", "doc": "etiqa", "passages": 315, "vector": [2], "keyword": [3], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q033", "doc": "directasia", "passages": 183, "vector": [1, 86], "keyword": [1, null], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q041", "doc": "etiqa", "passages": 315, "vector": [21], "keyword": [45], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q043", "doc": "sc", "passages": 119, "vector": [18], "keyword": [50], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q045", "doc": "hsbc", "passages": 118, "vector": [1], "keyword": [12], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q047", "doc": "fwd", "passages": 331, "vector": [25], "keyword": [11], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q049", "doc": "fwd", "passages": 331, "vector": [1], "keyword": [23], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q051", "doc": "hsbc", "passages": 118, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q053", "doc": "hsbc", "passages": 118, "vector": [2, 117], "keyword": [6, 8], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q055", "doc": "fwd", "passages": 331, "vector": [1, 121], "keyword": [6, 43], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q061", "doc": "fwd", "passages": 331, "vector": [1], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q063", "doc": "etiqa", "passages": 315, "vector": [50], "keyword": [122], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q065", "doc": "etiqa", "passages": 315, "vector": [6], "keyword": [2], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q067", "doc": "directasia", "passages": 183, "vector": [1], "keyword": [10], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q069", "doc": "fwd", "passages": 331, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "800 characters", "id": "q071", "doc": "hsbc", "passages": 118, "vector": [2, 14], "keyword": [1, 6], "found": false}
+{"kind": "ranks", "variant": "800 characters", "id": "q073", "doc": "etiqa", "passages": 315, "vector": [37, 1], "keyword": [9, 1], "found": false}
+{"kind": "spent", "variant": "800 characters", "cost_usd": 0.0015076}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q001", "doc": "singtel", "passages": 73, "vector": [18], "keyword": [18], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q003", "doc": "singtel", "passages": 73, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q005", "doc": "singtel", "passages": 73, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q007", "doc": "etiqa", "passages": 276, "vector": [1, 2], "keyword": [7, 21], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q011", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q013", "doc": "etiqa", "passages": 276, "vector": [4], "keyword": [4], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q015", "doc": "hsbc", "passages": 106, "vector": [41], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q017", "doc": "hsbc", "passages": 106, "vector": [3, 1], "keyword": [1, 4], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q021", "doc": "directasia", "passages": 160, "vector": [2], "keyword": [9], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q023", "doc": "etiqa", "passages": 276, "vector": [12], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q025", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q027", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [6], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q029", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q031", "doc": "etiqa", "passages": 276, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q033", "doc": "directasia", "passages": 160, "vector": [1, 21], "keyword": [1, null], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q041", "doc": "etiqa", "passages": 276, "vector": [16], "keyword": [8], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q043", "doc": "sc", "passages": 105, "vector": [3], "keyword": [14], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q045", "doc": "hsbc", "passages": 106, "vector": [1], "keyword": [8], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q047", "doc": "fwd", "passages": 314, "vector": [22], "keyword": [11], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q049", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [21], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q051", "doc": "hsbc", "passages": 106, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q053", "doc": "hsbc", "passages": 106, "vector": [2, 82], "keyword": [2, 8], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q055", "doc": "fwd", "passages": 314, "vector": [1, 115], "keyword": [8, 44], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q061", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q063", "doc": "etiqa", "passages": 276, "vector": [61], "keyword": [26], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q065", "doc": "etiqa", "passages": 276, "vector": [4], "keyword": [3], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q067", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [8], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q069", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q071", "doc": "hsbc", "passages": 106, "vector": [3, 13], "keyword": [1, 8], "found": false}
+{"kind": "ranks", "variant": "1,100 characters", "id": "q073", "doc": "etiqa", "passages": 276, "vector": [8, 1], "keyword": [9, 1], "found": false}
+{"kind": "spent", "variant": "1,100 characters", "cost_usd": 0.00088004}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q001", "doc": "singtel", "passages": 67, "vector": [17], "keyword": [17], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q003", "doc": "singtel", "passages": 67, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q005", "doc": "singtel", "passages": 67, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q007", "doc": "etiqa", "passages": 247, "vector": [1, 2], "keyword": [7, 24], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q011", "doc": "directasia", "passages": 146, "vector": [1], "keyword": [3], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q013", "doc": "etiqa", "passages": 247, "vector": [4], "keyword": [3], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q015", "doc": "hsbc", "passages": 96, "vector": [36], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q017", "doc": "hsbc", "passages": 96, "vector": [3, 4], "keyword": [1, 11], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q021", "doc": "directasia", "passages": 146, "vector": [2], "keyword": [9], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q023", "doc": "etiqa", "passages": 247, "vector": [12], "keyword": [64], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q025", "doc": "directasia", "passages": 146, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q027", "doc": "fwd", "passages": 307, "vector": [1], "keyword": [7], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q029", "doc": "directasia", "passages": 146, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q031", "doc": "etiqa", "passages": 247, "vector": [2], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q033", "doc": "directasia", "passages": 146, "vector": [1, 12], "keyword": [2, null], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q041", "doc": "etiqa", "passages": 247, "vector": [7], "keyword": [45], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q043", "doc": "sc", "passages": 99, "vector": [10], "keyword": [13], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q045", "doc": "hsbc", "passages": 96, "vector": [1], "keyword": [9], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q047", "doc": "fwd", "passages": 307, "vector": [16], "keyword": [11], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q049", "doc": "fwd", "passages": 307, "vector": [1], "keyword": [18], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q051", "doc": "hsbc", "passages": 96, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q053", "doc": "hsbc", "passages": 96, "vector": [2, 43], "keyword": [2, 10], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q055", "doc": "fwd", "passages": 307, "vector": [1, 111], "keyword": [8, 44], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q061", "doc": "fwd", "passages": 307, "vector": [1], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q063", "doc": "etiqa", "passages": 247, "vector": [43], "keyword": [28], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q065", "doc": "etiqa", "passages": 247, "vector": [3], "keyword": [4], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q067", "doc": "directasia", "passages": 146, "vector": [1], "keyword": [10], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q069", "doc": "fwd", "passages": 307, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q071", "doc": "hsbc", "passages": 96, "vector": [3, 17], "keyword": [1, 10], "found": false}
+{"kind": "ranks", "variant": "1,600 characters", "id": "q073", "doc": "etiqa", "passages": 247, "vector": [20, 4], "keyword": [5, 1], "found": false}
+{"kind": "spent", "variant": "1,600 characters", "cost_usd": 0.00064876}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q001", "doc": "singtel", "passages": 73, "vector": [9], "keyword": [18], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q003", "doc": "singtel", "passages": 73, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q005", "doc": "singtel", "passages": 73, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q007", "doc": "etiqa", "passages": 276, "vector": [1, 2], "keyword": [7, 21], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q011", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q013", "doc": "etiqa", "passages": 276, "vector": [4], "keyword": [4], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q015", "doc": "hsbc", "passages": 107, "vector": [29], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q017", "doc": "hsbc", "passages": 107, "vector": [11, 2], "keyword": [1, 4], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q021", "doc": "directasia", "passages": 160, "vector": [3], "keyword": [9], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q023", "doc": "etiqa", "passages": 276, "vector": [12], "keyword": [null], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q025", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [2], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q027", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [6], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q029", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q031", "doc": "etiqa", "passages": 276, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q033", "doc": "directasia", "passages": 160, "vector": [1, 20], "keyword": [1, null], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q041", "doc": "etiqa", "passages": 276, "vector": [16], "keyword": [8], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q043", "doc": "sc", "passages": 107, "vector": [4], "keyword": [14], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q045", "doc": "hsbc", "passages": 107, "vector": [1], "keyword": [8], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q047", "doc": "fwd", "passages": 314, "vector": [32], "keyword": [11], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q049", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [21], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q051", "doc": "hsbc", "passages": 107, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q053", "doc": "hsbc", "passages": 107, "vector": [2, 67], "keyword": [2, 8], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q055", "doc": "fwd", "passages": 314, "vector": [1, 113], "keyword": [8, 44], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q061", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [null], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q063", "doc": "etiqa", "passages": 276, "vector": [55], "keyword": [26], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q065", "doc": "etiqa", "passages": 276, "vector": [1], "keyword": [3], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q067", "doc": "directasia", "passages": 160, "vector": [1], "keyword": [8], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q069", "doc": "fwd", "passages": 314, "vector": [1], "keyword": [1], "found": true}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q071", "doc": "hsbc", "passages": 107, "vector": [4, 12], "keyword": [1, 8], "found": false}
+{"kind": "ranks", "variant": "1,100, title on every passage", "id": "q073", "doc": "etiqa", "passages": 276, "vector": [7, 1], "keyword": [9, 1], "found": false}
+{"kind": "spent", "variant": "1,100, title on every passage", "cost_usd": 0.00221644}
