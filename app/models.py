@@ -47,16 +47,16 @@ class Chunk(Base):
 
 class Request(Base):
     """One question and what answering it took. For a signed-in user's own documents, numbers only:
-    question and visitor stay null."""
+    question stays null. An upload is a row too, so its cost and its count outlive the document."""
     __tablename__ = "requests"
     id = Column(Integer, primary_key=True)
     public_id = Column(String, unique=True, nullable=False, default=lambda: uuid4().hex)  # what the browser gets
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    route = Column(String, nullable=False)  # chat, search, demo, mcp
+    route = Column(String, nullable=False)  # chat, search, upload, demo, mcp
     status = Column(Integer, nullable=False)  # the HTTP status sent
     error = Column(String)  # an exception's class name, or which limit was reached
     document_id = Column(Integer)  # no foreign key: the row outlives the document
-    visitor = Column(String, index=True)  # demo only: a hash, for the daily limit
+    visitor = Column(String, index=True)  # for the daily limits: a hash on the demo, "account:<id>" when signed in
     question = Column(Text)  # demo only
     chunk_ids = Column(JSON)
     refused = Column(Boolean)
