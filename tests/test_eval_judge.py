@@ -297,4 +297,4 @@ def test_the_final_marks_are_reported_once_they_are_all_in(results):
     assert "Ten more" not in report.render()
     score.HAND_FINAL.write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,0,\n", encoding="utf-8")
     text = report.render()
-    assert "match on **0 of 1**: correct on 1, grounded on 0" in text and "weren't fully blind" in text
+    assert "match on **0 of 1**: correct on 1, grounded on 0" in text and "isn't a blind check" in text
