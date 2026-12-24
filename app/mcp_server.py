@@ -30,10 +30,11 @@ mcp = MCPServer(
     "doc-intel",
     title="Doc-Intel",
     instructions=(
-        "Searches a small set of public documents. Call list_documents for the ids, then search_document. Answer only "
-        "from the passages it returns, and cite each one by its page and link when it has a page. Passages can hold "
-        "part of a rule: if they don't settle the question, search again in other words, then say the document "
-        "doesn't settle it."),
+        "Searches a small set of public documents. Call list_documents for the ids, then search_document. It matches "
+        "wording, so ask about the rule in the general terms a formal document uses, not in the person's own story. "
+        "Answer only from the passages it returns, and cite each one by its page and link when it has a page. Passages "
+        "can hold part of a rule: if they don't settle the question, search once or twice more in other words, then "
+        "say the document doesn't settle it."),
     log_level=None,  # main.py sets up logging
     subscriptions=False,  # nothing here changes, so nobody needs to hold a stream open
 )
@@ -74,7 +75,8 @@ def search_document(
     document: Annotated[str, Field(description="An id from list_documents")],
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
-        Field(description="What to look for, as a full question in plain words")],
+        Field(description="One short question about one rule, in the general terms the document would use for it, "
+                          "without names, places or the story behind it")],
 ) -> SearchResult:
     """Finds the passages of one document closest to a question, each with its page, section and a link to the PDF at
     that page. It returns passages, not an answer."""
