@@ -53,7 +53,7 @@ export default function UploadSection() {
           >
             Choose a file
           </button>
-          <p className="text-xs text-muted">or drop it here. PDF, DOCX or TXT.</p>
+          <p className="text-xs text-muted">or drop it here. PDF, Word or text, up to 5 MB and 100 pages.</p>
         </div>
       )}
     </div>

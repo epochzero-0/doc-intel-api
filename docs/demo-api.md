@@ -37,7 +37,7 @@ The same body as `POST /documents/chat`, plus `request_id` and `remaining_today`
 ```json
 {
   "request_id": "5f0c2a9be1d84c0c9b1f6a7d3e2b4c58",
-  "remaining_today": 19,
+  "remaining_today": 9,
   "refused": false,
   "answer": "No. Singtel Trip Protect excludes claims arising from motorcycling, with no exception for having a licence [1].",
   "metadata": {
@@ -65,14 +65,16 @@ The same body as `POST /documents/chat`, plus `request_id` and `remaining_today`
 
 ### 200, a refusal
 
-The document doesn't answer the question. `chunks` holds what was searched, and can be empty.
+The document doesn't settle the question. `answer` opens with the sentence below, and can go on to a related rule or to
+the nearest sections. It can cite passages: `[n]` still means `chunks[n-1]`. `chunks` holds what was searched, and can be
+empty.
 
 ```json
 {
   "request_id": "a1b7c3d9e5f04b6a8c2d1e0f9a8b7c6d",
-  "remaining_today": 18,
+  "remaining_today": 8,
   "refused": true,
-  "answer": "This document doesn't say what the policy costs. The nearest sections are Schedule of Benefits (p. 2) and Premium (p. 9).",
+  "answer": "I don't have enough information in your documents to settle this. Nearest sections: Schedule of Benefits (p. 2); Premium (p. 9).",
   "metadata": {
     "total_chunks_found": 1,
     "sources": [{"document_id": 12, "filename": "singtel.pdf"}],
@@ -91,12 +93,12 @@ Every one has `detail`, a sentence to show as it is. Limits and outages also hav
 |---|---|---|
 | 404 | none | No such policy |
 | 422 | none | `query` empty or too long. FastAPI's shape: `detail` is a list |
-| 429 | `visitor_limit` | 20 questions today from this visitor |
+| 429 | `visitor_limit` | 10 questions today from this visitor |
 | 429 | `demo_limit` | The demo's spending for today is used up |
 | 503 | `answer_unavailable` | OpenAI is slow or down |
 
 ```json
-{"code": "visitor_limit", "detail": "You've asked today's 20 questions. The count resets at midnight UTC."}
+{"code": "visitor_limit", "detail": "You've asked today's 10 questions. The count resets at midnight UTC."}
 ```
 
 ```json

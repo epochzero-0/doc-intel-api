@@ -1,6 +1,8 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime
 from typing import Optional 
+
+from app.limits import SEARCH_RESULTS
 
 class Token(BaseModel):
     access_token: str
@@ -33,7 +35,7 @@ class DocumentOut(BaseModel):
 
 class SearchQuery(BaseModel):
     query: str
-    limit: int = 3
+    limit: int = Field(3, ge=0, le=SEARCH_RESULTS)
     document_id: Optional[int] = None # or can also use: document_id: int | None = None
 
 class SearchResult(BaseModel):

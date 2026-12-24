@@ -10,7 +10,7 @@ import pytest
 
 from app import chat, main, openai_client
 from app.database import SessionLocal
-from app.models import Document, Request
+from app.models import Document
 from app.processing.embedder import get_embedding, get_embeddings
 from app.processing.search import generate_answer
 from tests.conftest import register_and_login, upload
@@ -190,6 +190,7 @@ def test_the_limit_is_on_the_question_not_on_one_call(client, policy, server):
     assert time.perf_counter() - start < LIMIT_S + SLACK_S
     (row,) = rows()
     assert (row.status, row.error, row.tokens_in) == (503, "APITimeoutError", 5)  # the embedding is still paid for
+    assert 0.01 <= row.cost_usd < 0.0101  # an answer nobody waited for may still be charged
     assert row.ms_steps["embed"] >= 1000 and row.ms_steps["answer"] < 1000
 
 
@@ -203,7 +204,7 @@ def test_one_failure_is_retried_and_answered(client, policy, server):
 def test_a_503_does_not_use_up_a_question(client, policy, server):
     server.answer = [refuse(401, "invalid_api_key"), reply(body=ANSWER)]
     assert ask(client).status_code == 503
-    assert ask(client).json()["remaining_today"] == 19
+    assert ask(client).json()["remaining_today"] == 9
 
 
 # --- the account
@@ -263,7 +264,7 @@ def test_an_upload_is_not_a_question_but_does_not_hang(client, policy, demo_head
     assert LIMIT_S * 1.5 <= took < LIMIT_S * 1.5 + SLACK_S  # two whole attempts, then it gives up
     with SessionLocal() as db:
         assert db.get(Document, doc_id).status == "failed"
-        assert db.query(Request).count() == 0
+    assert rows() == []
 
 
 def test_an_upload_works_with_no_question_time_at_all(client, policy, demo_headers, server, monkeypatch):  # noqa: F811

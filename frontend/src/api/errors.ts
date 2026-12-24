@@ -10,3 +10,9 @@ export function errorMessage(error: unknown, fallback: string): string {
   }
   return fallback
 }
+
+// Asking again can't help past a limit, or with a question the server turned down.
+export function worthRetrying(error: unknown): boolean {
+  const status = isAxiosError(error) ? error.response?.status : undefined
+  return status === undefined || status >= 500
+}

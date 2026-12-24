@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.limits import USD_HELD
 from app.models import Request
 from app.openai_client import Call, Unavailable, record_calls
 
@@ -64,8 +65,14 @@ def _measures(result: dict | None, calls: list[Call], ms_total: int) -> dict:
         "ms_steps": dict(ms_steps),
         "tokens_in": sum(c.tokens_in for c in calls),
         "tokens_out": sum(c.tokens_out for c in calls),
-        "cost_usd": sum(c.cost_usd for c in calls),
+        "cost_usd": sum(c.cost_usd for c in calls) + USD_HELD * _gave_up(calls),
     }
+
+
+def _gave_up(calls: list[Call]) -> int:
+    """Answers we stopped waiting for. OpenAI may charge for one but never says how much, so it costs what was held:
+    at nothing, a question made to time out could be asked all day."""
+    return sum(c.step == "answer" and c.error == "APITimeoutError" for c in calls)
 
 
 def _save(db: Session, row_id: int | None, values: dict, **new_row) -> None:

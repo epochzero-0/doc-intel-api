@@ -92,6 +92,7 @@ export interface Turn {
   sources?: ChatSource[]
   status: 'working' | 'done' | 'error'
   error?: string
+  canRetry?: boolean
   // loaded from this browser's saved history, so it renders without the highlight sweep
   restored?: boolean
 }

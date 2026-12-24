@@ -66,13 +66,19 @@ function Sources({ title, sources, policy, query }: { title: string; sources: So
 function Result({ result, turn }: { result: DemoAnswer; turn: DemoTurn }) {
   const { policy, query } = turn
   const sources = result.metadata.chunks.map((chunk, i) => ({ n: i + 1, chunk }))
+  const citations = {
+    citationLabel: (n: number) => (sources[n - 1] ? place(sources[n - 1].chunk) : ''),
+    citationHref: (n: number) => sources[n - 1] && pdfLink(policy, sources[n - 1].chunk),
+  }
 
   if (result.refused) {
     return (
       <div className="grid gap-4 rounded border border-warn/30 bg-warn-soft p-4">
         <div className="grid gap-1.5">
-          <p className="font-medium text-warn">This document doesn't answer that</p>
-          <p className="max-w-prose whitespace-pre-wrap">{result.answer}</p>
+          <p className="font-medium text-warn">The document doesn't settle this</p>
+          <div className="max-w-prose">
+            <AnswerText text={result.answer} {...citations} />
+          </div>
         </div>
         <Sources title="What was searched" sources={sources} policy={policy} query={query} />
         <Feedback requestId={result.request_id} />
@@ -85,11 +91,7 @@ function Result({ result, turn }: { result: DemoAnswer; turn: DemoTurn }) {
   return (
     <div className="grid gap-5">
       <div className="max-w-prose font-serif text-answer">
-        <AnswerText
-          text={result.answer}
-          citationLabel={(n) => (sources[n - 1] ? place(sources[n - 1].chunk) : '')}
-          citationHref={(n) => sources[n - 1] && pdfLink(policy, sources[n - 1].chunk)}
-        />
+        <AnswerText text={result.answer} {...citations} />
       </div>
       <Sources title="Cited" sources={sources.filter((s) => cited.has(s.n))} policy={policy} query={query} />
       <Sources title="Also read" sources={sources.filter((s) => !cited.has(s.n))} policy={policy} query={query} />
