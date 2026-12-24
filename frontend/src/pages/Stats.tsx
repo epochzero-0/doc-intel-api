@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Dots, { type View } from '../components/Stats/Dots'
 import { ButtonLink } from '../components/ui/Button'
 import Logo from '../components/ui/Logo'
+import { reducedMotion } from '../hooks/useSize'
 
 const RESULTS = 'https://github.com/epochzero-0/doc-intel-api/blob/main/RESULTS.md'
 
@@ -29,6 +30,9 @@ const VIEWS: { view: View; value: string; label: string; says: string }[] = [
 
 export default function Stats() {
   const [at, setAt] = useState(0)
+  // Plays through the views once, back to the first. Choosing one or tapping a dot stops it; pointing at the dots holds it.
+  const [playing, setPlaying] = useState(() => !reducedMotion())
+  const [held, setHeld] = useState(false)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
 
   useEffect(() => {
@@ -39,12 +43,22 @@ export default function Stats() {
     }
   }, [])
 
+  function choose(next: number) {
+    setPlaying(false)
+    setAt(next)
+  }
+
+  function onFilled() {
+    if (at === VIEWS.length - 1) choose(0)
+    else setAt(at + 1)
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
     if (!by) return
     event.preventDefault()
     const next = (at + by + VIEWS.length) % VIEWS.length
-    setAt(next)
+    choose(next)
     tabs.current[next]?.focus()
   }
 
@@ -77,11 +91,18 @@ export default function Stats() {
               aria-selected={i === at}
               aria-controls="results"
               tabIndex={i === at ? 0 : -1}
-              onClick={() => setAt(i)}
-              className={`grid gap-0.5 border-t-2 py-3 text-left transition-colors ${
-                i === at ? 'border-ink' : 'border-line text-muted hover:border-edge hover:text-ink'
-              }`}
+              onClick={() => choose(i)}
+              className={`relative grid gap-0.5 border-t-2 py-3 text-left transition-colors ${
+                i === at && !playing ? 'border-ink' : 'border-line hover:border-edge hover:text-ink'
+              } ${i === at ? '' : 'text-muted'}`}
             >
+              {i === at && playing && (
+                <span
+                  onAnimationEnd={onFilled}
+                  className="absolute inset-x-0 -top-0.5 h-0.5 origin-left animate-fill bg-ink"
+                  style={{ animationPlayState: held ? 'paused' : 'running' }}
+                />
+              )}
               <span className="font-serif text-3xl font-medium tracking-tight sm:text-[2.75rem] sm:leading-tight">
                 {value}
               </span>
@@ -92,7 +113,13 @@ export default function Stats() {
 
         <div role="tabpanel" id="results" aria-labelledby={`tab-${VIEWS[at].view}`} className="pt-4">
           <p className="mb-3 min-h-[3.5rem] text-lg sm:min-h-0">{VIEWS[at].says}</p>
-          <Dots view={VIEWS[at].view} />
+          <div
+            onPointerEnter={() => setHeld(true)}
+            onPointerLeave={() => setHeld(false)}
+            onPointerDown={() => setPlaying(false)}
+          >
+            <Dots view={VIEWS[at].view} />
+          </div>
         </div>
 
         <p className="mt-6 border-t border-line pt-4 text-sm text-muted">
