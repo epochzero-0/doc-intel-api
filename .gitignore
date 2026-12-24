@@ -16,3 +16,13 @@ infra/.*.tmp*
 Thumbs.db
 .DS_Store
 .vscode
+
+# Local working notes
+BUILD.md
+PROGRESS.md
+CLAUDE.md
+story.md
+eval/review.md
+
+# Third-party documents, downloaded by scripts/fetch_corpus.py
+data/pdfs/
