@@ -1,7 +1,9 @@
+from dataclasses import dataclass
+
 from sqlalchemy.orm import Session
-from pgvector.sqlalchemy import Vector
 from app import models
 from app.openai_client import chat
+from app.processing.fulltext import keyword_ids
 
 def find_relevant_chunks(db: Session, query_vector: list, user_id: int, doc_id: int = None, limit: int = 3):
     query = db.query(models.Chunk).join(models.Document).filter(
@@ -32,12 +34,62 @@ def opening_chunks(db: Session, user_id: int, doc_id: int, n: int = OPENING_CHUN
         models.Chunk.chunk_index < n,
     ).order_by(models.Chunk.chunk_index).all()
 
-def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = None):
+# Each list is cut at LIST_DEPTH, then a passage scores 1 / (RANK_K + its place) on every list it is on.
+LIST_DEPTH = 50
+RANK_K = 60
+
+
+@dataclass(frozen=True)
+class Steps:
+    """What select_context does beyond taking the nearest passages by vector. All off is the first version's search."""
+    fill: bool = False  # an opening passage doesn't use up one of the MATCHED_CHUNKS places
+    keyword: bool = False  # Postgres full-text search as well
+
+
+STEPS = Steps()
+
+
+def merge_ranks(rankings: list[list[int]]) -> list[int]:
+    """Reciprocal rank fusion. A tie goes to whichever came first on the earliest list."""
+    score: dict[int, float] = {}
+    for ranking in rankings:
+        for place, chunk_id in enumerate(ranking, 1):
+            score[chunk_id] = score.get(chunk_id, 0) + 1 / (RANK_K + place)
+    return sorted(score, key=score.get, reverse=True)
+
+
+def ranked_chunks(db: Session, query_vector: list, user_id: int, doc_id: int | None, question: str, steps: Steps):
+    """Every passage found, best first."""
+    found = {}
+    rankings = []
+
+    def add(chunks):
+        found.update((c.id, c) for c in chunks)
+        rankings.append([c.id for c in chunks])
+
+    add(find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH))
+    if steps.keyword:
+        rankings.append(keyword_ids(db, question, user_id=user_id, doc_id=doc_id, limit=LIST_DEPTH))
+    missing = {i for ranking in rankings for i in ranking} - found.keys()
+    found.update((c.id, c) for c in db.query(models.Chunk).filter(models.Chunk.id.in_(missing)))
+    return [found[i] for i in merge_ranks(rankings)]
+
+
+def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = None, question: str = None,
+                   steps: Steps = None):
     """Chunks to answer from, in the order they are numbered for citations, each tagged with why
-    it was picked. A question about one document gets that document's opening chunks first."""
-    matched = find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=MATCHED_CHUNKS)
+    it was picked. A question about one document gets that document's opening chunks first.
+    Without the question's text, only the vector search runs."""
+    steps = STEPS if steps is None else steps
     openers = opening_chunks(db, user_id, doc_id) if doc_id else []
     opener_ids = {c.id for c in openers}
+    if question and steps != Steps():
+        matched = ranked_chunks(db, query_vector, user_id, doc_id, question, steps)
+        if steps.fill:
+            matched = [c for c in matched if c.id not in opener_ids]
+        matched = matched[:MATCHED_CHUNKS]
+    else:
+        matched = find_relevant_chunks(db, query_vector, user_id=user_id, doc_id=doc_id, limit=MATCHED_CHUNKS)
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
 
 def generate_answer(query: str, relevant_chunks: list):

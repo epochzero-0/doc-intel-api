@@ -14,7 +14,7 @@ def is_refusal(answer: str) -> bool:
 
 def answer_question(db: Session, query: str, user_id: int, doc_id: int | None = None) -> dict:
     """Reaches only documents owned by user_id. Raises whatever OpenAI raises."""
-    picked = select_context(db, get_embedding(query), user_id=user_id, doc_id=doc_id)
+    picked = select_context(db, get_embedding(query), user_id=user_id, doc_id=doc_id, question=query)
     chunks = [c for c, _ in picked]
     if not chunks:
         return {
