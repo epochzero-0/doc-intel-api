@@ -52,7 +52,7 @@ class Request(Base):
     id = Column(Integer, primary_key=True)
     public_id = Column(String, unique=True, nullable=False, default=lambda: uuid4().hex)  # what the browser gets
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    route = Column(String, nullable=False)  # chat, demo, mcp
+    route = Column(String, nullable=False)  # chat, search, demo, mcp
     status = Column(Integer, nullable=False)  # the HTTP status sent
     error = Column(String)  # an exception's class name, or which limit was reached
     document_id = Column(Integer)  # no foreign key: the row outlives the document
