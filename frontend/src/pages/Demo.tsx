@@ -60,9 +60,14 @@ export default function Demo() {
     <div className="min-h-screen">
       <header className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
-        <ButtonLink to="/register" variant="quiet" size="sm">
-          Use your own PDF
-        </ButtonLink>
+        <nav className="flex items-center" aria-label="Main">
+          <ButtonLink to="/stats" variant="quiet" size="sm">
+            Stats
+          </ButtonLink>
+          <ButtonLink to="/register" variant="quiet" size="sm">
+            Use your own PDF
+          </ButtonLink>
+        </nav>
       </header>
 
       <p role="note" className="sticky top-0 z-10 border-y border-line bg-surface px-4 py-2 text-center text-sm">
