@@ -1,9 +1,14 @@
-"""Pick 20 answers for the author to mark by hand, before the judge marks any.
+"""Pick 20 answers for the author to mark, before the judge marks any.
 
     python eval/sample.py        from runs/baseline-dev.jsonl and runs/baseline-test.jsonl
 
-Writes eval/hand_scores.csv, with the marks empty, and eval/review-grade.md, everything needed to fill them in. The pick
-is the same every time: a fixed seed, spread evenly over split and type of question. It looks at no mark and no score.
+Writes eval/hand_scores.csv, with the marks empty, and eval/review-grade.md, everything needed to fill them in.
+
+The 20 are chosen to test the judge, so they are not a random sample: agreement on them says nothing about how often the
+app is right. Every answer that isn't exactly the app's fixed refusal is in, then fixed refusals fill up to 20, at least
+one to a question the document answers and one to a question it doesn't. With more than 20 other answers, 20 of those are
+drawn, spread evenly over split and type of question. The pick is the same every time, from a fixed seed. It looks at the
+answer's text, never at a mark or a score.
 """
 import argparse
 import csv
@@ -17,6 +22,7 @@ import score
 from runlog import ROOT, Log
 
 SEED = 463
+FIXED_REFUSAL = "I don't have enough information in your documents."
 FIELDS = ["id", "run", "correct", "grounded", "note"]
 REVIEW = ROOT / "eval" / "review-grade.md"
 CORPUS = ROOT / "data" / "corpus.csv"
@@ -33,12 +39,26 @@ is optional.
   the numbers it cites. A list item doesn't back up "this is excluded" if the passage doesn't show what the list is of.
   An answer that cites nothing but makes a claim is `0`; one that makes no claim is `1`. Saying that something isn't in
   the document is not a claim.
+
+A passage is shown exactly as the app cut it, so it can start or stop in the middle of a word, and a table runs on as
+plain text.
 """
 
 
 def pick(rows: list[dict], n: int) -> list[dict]:
-    """rows have id, run, type. Takes one from each (run, type) in turn until there are n, then shuffles them."""
+    """rows have id, run, type, refuse, answer. The rule is at the top of this file."""
     rng = random.Random(SEED)
+    fixed = [r for r in rows if r["answer"].strip() == FIXED_REFUSAL]
+    picked = spread([r for r in rows if r["answer"].strip() != FIXED_REFUSAL], n, rng)
+    for refuse in (True, False):
+        picked += spread([r for r in fixed if r["refuse"] == refuse], min(1, n - len(picked)), rng)
+    picked += spread([r for r in fixed if r not in picked], n - len(picked), rng)
+    rng.shuffle(picked)
+    return picked
+
+
+def spread(rows: list[dict], n: int, rng: random.Random) -> list[dict]:
+    """Takes one from each (run, type) in turn until there are n."""
     cells = defaultdict(list)
     for r in sorted(rows, key=lambda r: (r["run"], r["type"], r["id"])):
         cells[r["run"], r["type"]].append(r)
@@ -49,7 +69,6 @@ def pick(rows: list[dict], n: int) -> list[dict]:
         for cell in cells.values():
             if cell and len(picked) < n:
                 picked.append(cell.pop())
-    rng.shuffle(picked)
     return picked
 
 
@@ -92,7 +111,7 @@ def main(argv=None) -> int:
         log = Log.read(runlog.RUNS / f"{name}.jsonl")
         if not log.header["finished"]:
             raise SystemExit(f"REFUSED: {name} isn't finished")
-        rows += [{**r, "run": name} for r in log.of("question")]
+        rows += [{**r, "run": name, "answer": runlog.full_answer(name, r)} for r in log.of("question")]
     questions = score.load_questions()
     with CORPUS.open(encoding="utf-8", newline="") as f:
         docs = {d["id"]: d for d in csv.DictReader(f)}

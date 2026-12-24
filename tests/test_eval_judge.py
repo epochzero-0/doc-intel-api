@@ -92,16 +92,59 @@ def test_a_reason_that_quotes_a_passage_is_left_out(openai):
     v = verdict()
     v.refused_reason = f"it says {passage}"
     openai.verdict = v.model_dump_json()
-    row = judge.judge(sdk.OpenAI(base_url=openai.url, api_key="sk-test-fake"), prices, question("q001"), "No [1].", [(1, passage)])
+    row = judge.judge(sdk.OpenAI(base_url=openai.url, api_key="sk-test-fake"), prices, question("q001"), "No.", [], [passage])
     assert "horse" not in json.dumps(row) and row["refused_reason"].startswith("(left out")
+    assert row["copied_words"] <= runlog.MAX_QUOTE_WORDS
 
 
-def test_baseline_is_not_judged_before_the_hand_marks(folder, openai):
+QUOTE = "This policy does not cover any claims arising from 14. Motorcycling; 15. Manual work"  # the made-up PDF, 14 words
+
+
+def test_a_long_quote_is_cut_from_the_log_and_the_judge_still_gets_it_all(folder, openai, monkeypatch):
+    monkeypatch.setattr(runlog, "MAX_QUOTE_WORDS", 9)
+    openai.answer, openai.verdict = f"No. {QUOTE} [1].", reply
+    setup = "runlog.MAX_QUOTE_WORDS = 9; "
+    assert script("run", setup + RUN_SETUP, folder, openai, "--name", "trial-a", "--split", "dev", "--ids", "q001").returncode == 0
+    row = lines(folder)[-1]
+    assert row["answer"] == "No. [14 words quoted from the document] [1]."
+    assert row["copied_words"] <= 9 and row["quotes_cut"] == {"words": [14], "answer_sha": runlog.sha(openai.answer)}
+    full = folder / "runs" / "full" / "trial-a.json"
+    kept = full.read_text(encoding="utf-8")
+    full.unlink()
+    assert "full answer isn't in" in judge_run(folder, openai).stderr and not openai.count("/responses")
+    full.write_text(kept, encoding="utf-8")
+    assert judge_run(folder, openai).returncode == 0
+    assert f"<answer>\n{openai.answer}\n</answer>" in openai.requests[-1][1]["input"]
+
+
+def test_every_long_quote_goes_and_every_citation_stays():
+    first, second = " ".join(f"a{i}" for i in range(20)), " ".join(f"b{i}" for i in range(15))
+    answer = f"Yes: {first} [1, 2]. Also “{second[:20]}{second[20:]}” [3]\n\nSources:\nx.pdf"
+    public, cut = runlog.cut_quotes(answer, [first.upper(), f"see {second} end"])
+    assert runlog.cited(public) == [1, 2, 3] and "Sources:\nx.pdf" in public
+    assert cut[0] == 20 and runlog.copied_words(public, [first, second]) <= runlog.MAX_QUOTE_WORDS
+    assert runlog.cut_quotes("short [1].", [first]) == ("short [1].", [])
+
+
+# Judged before a verdict counted its copied words. Checked against the passages on 24 Dec 2026: none over 14.
+UNCOUNTED = {"judge-trial-baseline.a1f1dac0.jsonl", "judge-trial-now.a1f1dac0.jsonl"}
+
+
+def test_no_log_in_runs_quotes_a_document_at_length():
+    logs = sorted((runlog.ROOT / "runs").glob("*.jsonl"))
+    assert logs
+    for path in logs:
+        for r in runlog.Log.read(path).rows:
+            if r["kind"] in ("question", "verdict") and path.name not in UNCOUNTED:
+                assert r["copied_words"] <= runlog.MAX_QUOTE_WORDS, f"{path.name}: {r['id']}"
+
+
+def test_baseline_is_not_judged_before_the_authors_marks(folder, openai):
     (folder / "runs").mkdir()
     (folder / "runs" / "baseline-dev.jsonl").write_text(json.dumps({"kind": "run", "finished": "x"}) + "\n", encoding="utf-8")
-    assert "hand marks come before" in judge_run(folder, openai, run="baseline-dev").stderr
+    assert "author's marks come before" in judge_run(folder, openai, run="baseline-dev").stderr
     (folder / "hand_scores.csv").write_text("id,run,correct,grounded,note\nq001,baseline-dev,1,,\n", encoding="utf-8")
-    assert "hand marks come before" in judge_run(folder, openai, run="baseline-dev").stderr
+    assert "author's marks come before" in judge_run(folder, openai, run="baseline-dev").stderr
     assert not openai.requests
 
 
@@ -172,12 +215,27 @@ def test_a_mark_that_is_not_0_or_1_is_an_error(results):
         score.hand_marks()
 
 
-def test_the_sample_is_the_same_each_time_and_even_over_types():
-    rows = [{"id": f"{run}{kind}{i}", "run": run, "type": kind} for run in ("dev", "test")
+def answered(real):
+    """Both splits in full; an answer is the fixed refusal unless real(row)."""
+    rows = [{"id": f"{run}{kind}{i}", "run": run, "type": kind, "refuse": kind == "refuse"} for run in ("dev", "test")
             for kind, n in score.cq.PER_SPLIT.items() for i in range(n)]
+    return [{**r, "answer": "Up to $500 [3]." if real(r) else sample.FIXED_REFUSAL} for r in rows]
+
+
+def test_over_20_real_answers_are_drawn_evenly_over_types():
+    rows = answered(lambda r: True)
     first = sample.pick(rows, 20)
     assert first == sample.pick(list(reversed(rows)), 20) and len({r["id"] for r in first}) == 20
     assert all(sum(r["type"] == kind for r in first) == 4 for kind in score.cq.PER_SPLIT)
+
+
+@pytest.mark.parametrize("more", [(), ("devexclusion0", "devexclusion1", "testrefuse0", "testrefuse1")])
+def test_every_real_answer_is_in_and_fixed_refusals_fill_up(more):
+    rows = answered(lambda r: r["type"] == "table" or r["id"] in more)
+    first = sample.pick(rows, 20)
+    assert first == sample.pick(list(reversed(rows)), 20) and len({r["id"] for r in first}) == 20
+    assert {r["id"] for r in rows if r["answer"] != sample.FIXED_REFUSAL} <= {r["id"] for r in first}
+    assert {r["refuse"] for r in first if r["answer"] == sample.FIXED_REFUSAL} == {True, False}
 
 
 def test_the_grading_page_holds_what_is_needed_and_no_hint():

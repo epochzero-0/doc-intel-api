@@ -103,7 +103,7 @@ def agreement(hand: list[dict], verdicts: dict[tuple[str, str], dict]) -> dict:
 
 
 def hand_agreement() -> dict | None:
-    """None until all the hand marks are in and the judge has marked the same answers."""
+    """None until all the author's marks are in and the judge has marked the same answers."""
     import judge
 
     hand = hand_marks()

@@ -73,6 +73,11 @@ def test_part_written_set_passes_but_does_not_freeze(tmp_path, monkeypatch):
     assert not (tmp_path / "FROZEN.sha256").exists()
 
 
+def test_the_question_files_are_still_the_frozen_ones():
+    frozen = (cq.EVAL / "FROZEN.sha256").read_text(encoding="utf-8")
+    assert cq.digest([cq.EVAL / name for name in cq.FILES]) == frozen
+
+
 def test_freeze_needs_every_row_checked_and_ignores_line_endings(tmp_path, monkeypatch):
     monkeypatch.setattr(cq, "check_row", lambda *a: [])
     questions = [{**r, "type": k} for r, k in zip(refusals(), 2 * [k for k, n in cq.PER_SPLIT.items() for _ in range(n)])]
