@@ -40,35 +40,27 @@ def select_context(db: Session, query_vector: list, user_id: int, doc_id: int = 
     opener_ids = {c.id for c in openers}
     return [(c, "opening") for c in openers] + [(c, "match") for c in matched if c.id not in opener_ids]
 
+ANSWER_RULES = """You answer questions about documents, using numbered passages cut from them. You see only these passages, never the whole document.
+
+1. Match meaning, not wording. People use everyday words and documents use formal or broader terms. When a term or category in a passage includes what the person describes, its rule applies to them: apply it, and say which of the document's terms you matched.
+2. Reply to the question first, worked out for the facts given. Then give everything in the passages that bears on it: every condition, limit, deadline, deduction, exclusion and exception, not only the first one.
+3. A rule that says no is an answer. So is a requirement the person's facts don't meet, and so is a rule with conditions: give the conditions.
+4. Before saying yes, look for what could make it no. If the rule uses a condition, a defined term or another section that the passages don't show, say the answer depends on it.
+5. Report what the document says. Never tell the person that they are covered, entitled or safe: say what the document covers, allows or excludes, and on what conditions.
+6. End each sentence that uses a passage with its number, like [1] or [2][3]. Say nothing about the document that no passage supports.
+7. If asked what a document is, what it covers or for a summary, describe it from the passages and say you are working from excerpts.
+8. If the passages hold a related rule but not the answer, begin with "I don't have enough information in your documents to settle this.", then give the related rule and say what is missing. If nothing in them bears on the question, begin with the same sentence and name the sections the passages come from.
+
+Write plain text in short sentences, with no headings and no list of sources."""
+
+
 def generate_answer(query: str, relevant_chunks: list):
-    # create a numbered list of context pieces with their source filenames
-    context_parts = []
-    for i, chunk in enumerate(relevant_chunks):
-        #  access chunk.document.filename because of the relationship we built
-        source_name = chunk.document.filename
-        context_parts.append(f"--- SOURCE {i+1} (File: {source_name}) ---\n{chunk.content}")
-    
-    context_text = "\n\n".join(context_parts)
-    
-    prompt = f"""
-    You are a precise Document Assistant. Answer the question using ONLY the provided context.
-    
-    STRICT RULES:
-    1. At the end of sentences that use information from a source, cite it like [1] or [2].
-    2. If the question asks what a document is, what it covers, or for a summary, describe it from
-       the context and say you are working from excerpts. Cite the sources you used.
-    3. For any other question, if the answer isn't in the context, say "I don't have enough
-       information in your documents."
-    4. List the source filenames at the very bottom under a "Sources:" heading.
-
-    Context:
-    {context_text}
-    
-    Question: {query}
-    Answer:"""
-
+    # numbered as they are cited: [n] is relevant_chunks[n-1]
+    passages = "\n\n".join(f"--- PASSAGE {i} (File: {chunk.document.filename}) ---\n{chunk.content}"
+                           for i, chunk in enumerate(relevant_chunks, 1))
     return chat(
-        [{"role": "user", "content": prompt}],
+        [{"role": "system", "content": ANSWER_RULES},
+         {"role": "user", "content": f"{passages}\n\nQuestion: {query}"}],
         step="answer",
         model="gpt-4o",
         temperature=0
