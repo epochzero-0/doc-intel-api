@@ -41,14 +41,29 @@ Correct by type of question:
 | --- | --- | --- | --- | --- | --- | --- |
 | baseline-dev | 1,438 | 2,024 | 3.01 | `gpt-4o`, `text-embedding-3-small` | `a646ebe` | `27e64edca7f9` |
 
+## Checking the judge
+
+These answers were chosen to test the judge, so they are not a random sample: every answer that wasn't the fixed refusal first, then fixed refusals to fill up. Agreement on them says nothing about how often the current version is right.
+
+The author marked 20 answers by hand before the judge ran. Both of the judge's marks match on **16 of 20**. It needs 18, so it fails.
+
+| Mark | Same |
+| --- | --- |
+| Correct | 19 of 20 |
+| Grounded | 17 of 20 |
+
+Answers where they differ: 4 (q053, q058, q071, q052).
+
 ## Spent on OpenAI
 
 | What | US$ |
 | --- | --- |
 | `baseline-dev.jsonl` | 0.1233 |
 | `baseline-test.jsonl` | 0.1175 |
+| `judge-baseline-dev.a1f1dac0.jsonl` | 0.0617 |
+| `judge-baseline-test.a1f1dac0.jsonl` | 0.0326 |
 | `judge-trial-baseline.a1f1dac0.jsonl` | 0.0115 |
 | `judge-trial-now.a1f1dac0.jsonl` | 0.0114 |
 | `trial-baseline.jsonl` | 0.0087 |
 | `trial-now.jsonl` | 0.0087 |
-| **All runs** | **0.2810** of 5.00 |
+| **All runs** | **0.3753** of 5.00 |
