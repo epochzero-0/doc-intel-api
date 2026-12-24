@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Logo from '../components/ui/Logo'
 import { ButtonLink } from '../components/ui/Button'
 import Results from '../components/Landing/Results'
@@ -26,6 +27,9 @@ export default function Landing() {
       <header className={`${css.wrap} ${css.top}`}>
         <Logo />
         <nav className="flex items-center gap-1 text-sm sm:gap-2" aria-label="Main">
+          <Link to="/stats" className="rounded px-3 py-2 text-muted hover:text-ink">
+            Results
+          </Link>
           <a href={REPO} className="rounded px-3 py-2 text-muted hover:text-ink">
             GitHub
           </a>

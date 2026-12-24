@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { reducedMotion, useSize } from '../../hooks/useSize'
-import { policies, testQuestions, type Mark, type TestQuestion } from '../../pages/landingQuestions'
+import { policies, testQuestions, type Mark, type TestQuestion } from '../../pages/testQuestions'
 import { stack } from './stack'
 import css from './Landing.module.css'
 

@@ -1,247 +1,145 @@
 import { useEffect, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { demoApi, demoErrorInfo } from '../api/demo'
-import { errorMessage } from '../api/errors'
-import DayChart from '../components/Stats/DayChart'
-import { count, day, MIN_FOR_PERCENT, percent, seconds, usd } from '../components/Stats/format'
-import { Button, ButtonLink } from '../components/ui/Button'
+import { seconds, usd } from '../components/Stats/format'
+import Spread from '../components/Stats/Spread'
+import { ButtonLink } from '../components/ui/Button'
 import Logo from '../components/ui/Logo'
-import Working from '../components/ui/Working'
-import type { Stats as StatsData, StatsDay } from '../types'
+import { timings, type Skill } from './statsTimings'
+import { testQuestions, type Mark } from './testQuestions'
 
-const DAYS = 30
+const RESULTS = 'https://github.com/epochzero-0/doc-intel-api/blob/main/RESULTS.md'
 
-const REST = { fill: 'fill-edge', stroke: 'stroke-edge' }
-const POINT = { fill: 'fill-ink', stroke: 'stroke-ink' }
-const BAD = { fill: 'fill-bad', stroke: 'stroke-bad' }
+const SKILLS: { skill: Skill; title: string; example: string }[] = [
+  { skill: 'exclusion', title: "Finds what isn't covered", example: 'q022' },
+  { skill: 'condition', title: 'Finds the conditions', example: 'q026' },
+  { skill: 'table', title: 'Reads tables', example: 'q070' },
+  { skill: 'two-place', title: 'Joins two parts of a document', example: 'q054' },
+  { skill: 'refuse', title: "Says when it isn't there", example: 'q060' },
+]
 
-function Figure({ label, value, note, children }: { label: string; value: string | null; note?: string; children: ReactNode }) {
+// Medians over the 40 questions of runs/final-test. Turning the question into numbers runs beside the first step.
+const STEPS = [
+  { name: 'Rewords the question', why: "so it also searches in the document's own words", ms: 1375, fill: 'bg-surface-2' },
+  { name: 'Picks the best passages', why: 'by reading 30 and keeping the few that matter', ms: 1084, fill: 'bg-hl-soft' },
+  { name: 'Writes the answer', why: 'with the page for each claim', ms: 2216, fill: 'bg-hl' },
+]
+
+const LABEL: Record<Mark, string> = { right: 'Right', refused: "Couldn't tell", wrong: 'Wrong or incomplete' }
+const LINK = 'rounded-sm underline decoration-edge underline-offset-4 hover:decoration-ink'
+
+const rows = testQuestions.map((q) => ({ ...q, timing: timings[q.id] }))
+const points = (key: 'ms' | 'usd', scale: number) =>
+  rows.map(({ id, question, timing }) => ({
+    id,
+    question,
+    before: timing.before[key] * scale,
+    now: timing.now[key] * scale,
+  }))
+const dollars = (n: number) => `US$${n.toFixed(2)}`
+
+function Figure({ value, of, children }: { value: string; of?: string; children: ReactNode }) {
   return (
-    <div className="grid content-start gap-1">
-      <h2 className="font-medium">{label}</h2>
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className={`text-title font-semibold ${value === null ? 'text-muted' : ''}`}>{value ?? 'None yet'}</span>
-        {value !== null && note && <span className="text-muted">{note}</span>}
+    <div className="grid content-start gap-2 border-t border-ink pt-4">
+      <p className="flex items-baseline gap-2">
+        <span className="font-serif text-5xl font-medium tracking-tight">{value}</span>
+        {of && <span className="text-lg text-muted">{of}</span>}
       </p>
-      <p className="max-w-prose text-sm leading-relaxed text-muted">{children}</p>
+      <p className="max-w-[30ch] text-balance text-muted">{children}</p>
     </div>
   )
 }
 
-function Row({ figures, chart }: { figures: ReactNode; chart: ReactNode }) {
+function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid gap-8 border-t border-line py-10 lg:grid-cols-[0.6fr_1.4fr] lg:gap-16">
-      <div className="grid content-start gap-8">{figures}</div>
-      {chart}
+    <section aria-labelledby={id} className="border-t border-line py-14 lg:py-20">
+      <div className="mb-10 grid gap-3">
+        <h2 id={id} className="font-serif text-4xl font-medium tracking-tight">
+          {title}
+        </h2>
+        {intro && <p className="max-w-prose text-muted">{intro}</p>}
+      </div>
+      {children}
     </section>
   )
 }
 
-const share = (part: number, whole: number) =>
-  whole < MIN_FOR_PERCENT ? 'too few for a percentage' : percent(part, whole)
-
-function Numbers({ data }: { data: StatsData }) {
-  const { totals: t, daily } = data
-  const dates = daily.map((d) => d.date)
-  const any = (has: (d: StatsDay) => boolean) => daily.some(has)
-  const unsupported = t.grounded_checked - t.grounded
-  const ratings = t.thumbs_up + t.thumbs_down
-
+// One square for each question of this kind, filled when it was right.
+function Squares({ right, total, now }: { right: number; total: number; now?: boolean }) {
   return (
-    <>
-      <Row
-        figures={
-          <>
-            <Figure label="Questions" value={t.questions ? t.questions.toLocaleString('en') : null}>
-              Asked in the public demo and by signed-in users.
-              {t.errors > 0 && ` ${count(t.errors, 'question')} failed with an error and got no answer.`}
-            </Figure>
-            <Figure
-              label="Refused"
-              value={t.questions ? `${t.refused.toLocaleString('en')} of ${t.questions.toLocaleString('en')}` : null}
-              note={share(t.refused, t.questions)}
-            >
-              When the document doesn't hold the answer, Doc Intel says so instead of guessing.
-            </Figure>
-          </>
-        }
-        chart={
-          any((d) => d.questions > 0) && (
-            <DayChart
-              title="Questions each day"
-              kind="bars"
-              whole
-              dates={dates}
-              series={[
-                { label: 'Answered', ...REST, values: daily.map((d) => d.questions - d.refused - d.errors) },
-                { label: 'Refused', ...POINT, values: daily.map((d) => d.refused) },
-                { label: 'Error', ...BAD, values: daily.map((d) => d.errors) },
-              ]}
-              axis={String}
-              readout={(i) => {
-                const d = daily[i]
-                if (!d.questions) return 'no questions'
-                return `${count(d.questions, 'question')}, ${d.refused} refused, ${count(d.errors, 'error')}`
-              }}
-            />
-          )
-        }
-      />
-
-      <Row
-        figures={
-          <Figure
-            label="Backed by the document"
-            value={t.grounded_checked ? `${t.grounded} of ${t.grounded_checked} checked` : null}
-            note={share(t.grounded, t.grounded_checked)}
-          >
-            About 1 in 5 demo answers that aren't plain refusals gets an automatic check: do the passages it cites support
-            what it says?
-            {unsupported > 0 && ` ${count(unsupported, 'answer')} said something they didn't support.`}
-          </Figure>
-        }
-        chart={
-          any((d) => d.grounded_checked > 0) && (
-            <DayChart
-              title="Answers checked each day"
-              kind="bars"
-              whole
-              dates={dates}
-              series={[
-                { label: 'Backed', ...REST, values: daily.map((d) => d.grounded) },
-                { label: 'Not backed', ...BAD, values: daily.map((d) => d.grounded_checked - d.grounded) },
-              ]}
-              axis={String}
-              readout={(i) => {
-                const d = daily[i]
-                return d.grounded_checked ? `${d.grounded} of ${d.grounded_checked} checked were backed` : 'none checked'
-              }}
-            />
-          )
-        }
-      />
-
-      <Row
-        figures={
-          <>
-            <Figure label="Typical wait" value={t.p50_ms === null ? null : seconds(t.p50_ms)}>
-              Half of all questions took this long or less.
-            </Figure>
-            <Figure label="Slow wait" value={t.p95_ms === null ? null : seconds(t.p95_ms)}>
-              19 in 20 questions took this long or less.
-              {t.p95_ms !== null &&
-                t.questions < MIN_FOR_PERCENT &&
-                ` With only ${count(t.questions, 'question')}, that is close to the slowest one.`}
-            </Figure>
-          </>
-        }
-        chart={
-          any((d) => d.p50_ms !== null || d.p95_ms !== null) && (
-            <DayChart
-              title="Wait each day, in seconds"
-              kind="lines"
-              dates={dates}
-              series={[
-                { label: 'Slow wait', ...REST, values: daily.map((d) => d.p95_ms) },
-                { label: 'Typical wait', ...POINT, values: daily.map((d) => d.p50_ms) },
-              ]}
-              axis={(ms) => String(ms / 1000)}
-              readout={(i) => {
-                const { p50_ms, p95_ms } = daily[i]
-                if (p50_ms === null && p95_ms === null) return 'nothing to time'
-                return `typical ${p50_ms === null ? 'none' : seconds(p50_ms)}, slow ${p95_ms === null ? 'none' : seconds(p95_ms)}`
-              }}
-            />
-          )
-        }
-      />
-
-      <Row
-        figures={
-          <Figure label="Cost per question" value={t.cost_per_question_usd === null ? null : usd(t.cost_per_question_usd)}>
-            What the AI model charges to handle one question, on average.
-            {t.cost_per_question_usd !== null && ` 1,000 questions would cost about US$${(t.cost_per_question_usd * 1000).toFixed(2)}.`}
-          </Figure>
-        }
-        chart={
-          any((d) => d.cost_per_question_usd !== null) && (
-            <DayChart
-              title="Cost per question each day, in US$"
-              kind="lines"
-              dates={dates}
-              series={[{ label: 'Cost per question', ...POINT, values: daily.map((d) => d.cost_per_question_usd) }]}
-              axis={(n) => String(Number(n.toPrecision(2)))}
-              readout={(i) => {
-                const cost = daily[i].cost_per_question_usd
-                return cost === null ? 'no cost' : `${usd(cost)} per question`
-              }}
-            />
-          )
-        }
-      />
-
-      <Row
-        figures={
-          <Figure label="Thumbs" value={ratings ? `${t.thumbs_up} up, ${t.thumbs_down} down` : null}>
-            What people thought of the demo's answers.
-            {ratings > 0 && ` ${count(ratings, 'answer was', 'answers were')} rated. Rating is optional.`}
-          </Figure>
-        }
-        chart={
-          any((d) => d.thumbs_up + d.thumbs_down > 0) && (
-            <DayChart
-              title="Thumbs each day"
-              kind="bars"
-              whole
-              dates={dates}
-              series={[
-                { label: 'Up', ...REST, values: daily.map((d) => d.thumbs_up) },
-                { label: 'Down', ...BAD, values: daily.map((d) => d.thumbs_down) },
-              ]}
-              axis={String}
-              readout={(i) => {
-                const d = daily[i]
-                return d.thumbs_up + d.thumbs_down ? `${d.thumbs_up} up, ${d.thumbs_down} down` : 'none'
-              }}
-            />
-          )
-        }
-      />
-    </>
+    <div className="flex items-center gap-3 sm:gap-4">
+      <span className={`w-20 flex-none text-sm sm:w-24 ${now ? 'font-medium' : 'text-muted'}`}>{now ? 'Now' : 'First version'}</span>
+      <span className="flex gap-1" aria-hidden>
+        {Array.from({ length: total }, (_, i) => (
+          <i
+            key={i}
+            className={`h-6 w-3.5 rounded-sm sm:w-6 ${
+              i >= right ? 'border border-line' : now ? 'border border-ink/70 bg-hl' : 'bg-edge/60'
+            }`}
+          />
+        ))}
+      </span>
+      <span className={`whitespace-nowrap text-sm tabular-nums ${now ? 'font-semibold' : 'text-muted'}`}>
+        {right} of {total}
+      </span>
+    </div>
   )
 }
 
-const COLUMNS: [string, (d: StatsDay) => string | number][] = [
-  ['Questions', (d) => d.questions],
-  ['Refused', (d) => (d.questions ? d.refused : 'none')],
-  ['Errors', (d) => (d.questions ? d.errors : 'none')],
-  ['Backed', (d) => (d.grounded_checked ? `${d.grounded} of ${d.grounded_checked}` : 'none')],
-  ['Typical wait', (d) => (d.p50_ms === null ? 'none' : seconds(d.p50_ms))],
-  ['Slow wait', (d) => (d.p95_ms === null ? 'none' : seconds(d.p95_ms))],
-  ['Cost per question', (d) => (d.cost_per_question_usd === null ? 'none' : usd(d.cost_per_question_usd))],
-  ['Thumbs up', (d) => (d.thumbs_up + d.thumbs_down ? d.thumbs_up : 'none')],
-  ['Thumbs down', (d) => (d.thumbs_up + d.thumbs_down ? d.thumbs_down : 'none')],
-]
-
-function DayTable({ daily }: { daily: StatsDay[] }) {
+function Skills() {
   return (
-    <details className="border-t border-line py-6">
-      <summary className="cursor-pointer rounded-sm py-2 font-medium">Every day as a table</summary>
-      <div
-        role="region"
-        aria-label="Every day as a table"
-        tabIndex={0}
-        className="mt-3 overflow-x-auto rounded border border-line"
-      >
-        <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
-          <caption className="sr-only">Each day's numbers, newest first. Days are in UTC.</caption>
+    <ul>
+      {SKILLS.map(({ skill, title, example }) => {
+        const mine = rows.filter((r) => r.timing.skill === skill)
+        const right = (version: 'before' | 'now') => mine.filter((r) => r[version] === 'right').length
+        return (
+          <li
+            key={skill}
+            className="grid gap-4 border-t border-line py-6 first:border-t-0 first:pt-0 lg:grid-cols-2 lg:items-center lg:gap-16"
+          >
+            <div className="grid gap-1">
+              <h3 className="text-lg font-medium">{title}</h3>
+              <p className="max-w-prose font-serif text-lg leading-snug text-muted">
+                “{testQuestions.find((q) => q.id === example)?.question}”
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <Squares right={right('before')} total={mine.length} />
+              <Squares right={right('now')} total={mine.length} now />
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Steps() {
+  const total = STEPS.reduce((sum, s) => sum + s.ms, 0)
+  return (
+    <ol className="grid gap-6 sm:flex sm:gap-0.5">
+      {STEPS.map((s) => (
+        <li key={s.name} className="grid content-start gap-3" style={{ flexBasis: `${(s.ms / total) * 100}%` }}>
+          <span className={`flex h-14 items-center rounded-sm border border-ink/70 px-3 font-semibold tabular-nums ${s.fill}`}>
+            {seconds(s.ms)}
+          </span>
+          <span className="pr-4">
+            <span className="block font-medium">{s.name}</span>
+            <span className="text-sm text-muted">{s.why}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Table() {
+  return (
+    <details className="mt-10 border-t border-line pt-4">
+      <summary className="cursor-pointer rounded-sm py-2 font-medium">All 40 questions as a table</summary>
+      <div role="region" aria-label="All 40 questions" tabIndex={0} className="mt-3 overflow-x-auto rounded border border-line">
+        <table className="w-full text-left text-sm tabular-nums">
           <thead>
-            <tr className="text-muted">
-              <th scope="col" className="sticky left-0 bg-paper px-3 py-2 text-left font-medium">
-                Day
-              </th>
-              {COLUMNS.map(([name]) => (
+            <tr className="whitespace-nowrap text-muted">
+              {['Question', 'First version', 'Now', 'Wait before', 'Wait now', 'Cost before', 'Cost now'].map((name) => (
                 <th key={name} scope="col" className="px-3 py-2 font-medium">
                   {name}
                 </th>
@@ -249,19 +147,23 @@ function DayTable({ daily }: { daily: StatsDay[] }) {
             </tr>
           </thead>
           <tbody>
-            {[...daily].reverse().map((d) => (
-              <tr key={d.date} className="border-t border-line">
-                <th scope="row" className="sticky left-0 bg-paper px-3 py-2 text-left font-normal">
-                  {day(d.date)}
+            {rows.map(({ id, question, before, now, timing }) => (
+              <tr key={id} className="border-t border-line align-top">
+                <th scope="row" className="min-w-[20rem] px-3 py-2 font-normal">
+                  {question}
                 </th>
-                {COLUMNS.map(([name, cell]) => {
-                  const value = cell(d)
-                  return (
-                    <td key={name} className={`px-3 py-2 ${value === 'none' ? 'text-muted' : ''}`}>
-                      {value}
-                    </td>
-                  )
-                })}
+                {[
+                  LABEL[before],
+                  LABEL[now],
+                  seconds(timing.before.ms),
+                  seconds(timing.now.ms),
+                  usd(timing.before.usd),
+                  usd(timing.now.usd),
+                ].map((cell, i) => (
+                  <td key={i} className="whitespace-nowrap px-3 py-2">
+                    {cell}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -272,80 +174,103 @@ function DayTable({ daily }: { daily: StatsDay[] }) {
 }
 
 export default function Stats() {
-  // networkMode: offline, the default would wait forever instead of failing.
-  const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ['stats', DAYS],
-    queryFn: () => demoApi.stats(DAYS),
-    networkMode: 'always',
-  })
-
   useEffect(() => {
     const previous = document.title
-    document.title = 'How Doc Intel is doing | Doc Intel'
+    document.title = 'How good is it? | Doc Intel'
     return () => {
       document.title = previous
     }
   }, [])
 
-  const daily = data?.daily ?? []
-
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
-        <ButtonLink to="/demo" variant="quiet" size="sm">
-          Ask a travel policy
+        <ButtonLink to="/demo" size="sm">
+          Try the demo
         </ButtonLink>
       </header>
 
-      <main className="mx-auto max-w-page px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
-        <div className="grid gap-2 pb-10">
-          <h1 className="font-serif text-title font-medium">How Doc Intel is doing</h1>
-          <p className="max-w-prose text-muted">
-            Doc Intel answers questions about long documents and shows the page each answer came from. These are its
-            numbers for the last {DAYS} days.
-          </p>
-          {daily.length > 0 && (
-            <p className="text-sm text-muted">
-              {day(daily[0].date)} to {day(daily[daily.length - 1].date)}. Days start at midnight UTC.
+      <main className="mx-auto max-w-page px-4 pb-20 sm:px-6">
+        <div className="grid gap-12 pb-14 pt-10 lg:gap-16 lg:pb-20 lg:pt-16">
+          <div className="grid gap-4">
+            <h1 className="font-serif text-5xl font-medium tracking-tight sm:text-6xl">How good is it?</h1>
+            <p className="max-w-prose text-balance text-lg text-muted">
+              I tested it on 40 questions about seven real travel policies, kept aside while I built it.
             </p>
-          )}
+          </div>
+          <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <Figure value="32" of="of 40">
+              answers right. The first version got 15.
+            </Figure>
+            <Figure value="29" of="of 30">
+              times it pointed to a page that holds the answer.
+            </Figure>
+            <Figure value="10" of="of 10">
+              times the policy had no answer, it said so and didn't guess.
+            </Figure>
+            <Figure value="US$0.92">for 1,000 questions. The first version cost US$2.94.</Figure>
+          </div>
         </div>
 
-        {data ? (
-          <>
-            {data.totals.questions === 0 && (
-              <p className="mb-10 rounded border border-line p-3 text-sm text-muted">
-                No questions in the last {DAYS} days.{' '}
-                <Link to="/demo" className="rounded-sm text-ink underline decoration-edge underline-offset-4 hover:decoration-ink">
-                  Ask one
-                </Link>
-                .
-              </p>
-            )}
-            <Numbers data={data} />
-            {data.totals.questions > 0 && <DayTable daily={daily} />}
-          </>
-        ) : error ? (
-          <div role="alert" className="grid gap-2 rounded border border-bad/30 bg-bad-soft p-3 text-sm text-bad">
-            <p>
-              {demoErrorInfo(error).status === undefined
-                ? errorMessage(error, 'The numbers could not be loaded.')
-                : 'The numbers could not be loaded. Try again in a minute.'}
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-self-start bg-paper"
-              disabled={isFetching}
-              onClick={() => refetch()}
-            >
-              Try again
-            </Button>
+        <Section
+          id="skills"
+          title="What it can do"
+          intro="Five kinds of question, with a real one from the test for each. Every square is a question, filled if the answer was right."
+        >
+          <Skills />
+        </Section>
+
+        <Section
+          id="cost"
+          title="A third of the cost, for a longer wait"
+          intro="It now uses a smaller, cheaper model and gives it better passages to read. That adds about three seconds."
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
+            <Spread
+              title="Cost of 1,000 questions like it"
+              points={points('usd', 1000)}
+              max={4.5}
+              ticks={[0, 1, 2, 3, 4]}
+              middle={{ before: { at: 2.94, label: 'US$2.94 on average' }, now: { at: 0.92, label: 'US$0.92 on average' } }}
+              format={dollars}
+            />
+            <Spread
+              title="Wait for an answer"
+              points={points('ms', 0.001)}
+              max={7}
+              ticks={[0, 1, 2, 3, 4, 5, 6, 7]}
+              middle={{ before: { at: 1.427, label: '1.4 s typical' }, now: { at: 4.764, label: '4.8 s typical' } }}
+              format={(s) => (Number.isInteger(s) ? `${s} s` : `${s.toFixed(1)} s`)}
+            />
           </div>
-        ) : (
-          <Working>Loading the numbers</Working>
-        )}
+          <Table />
+        </Section>
+
+        <Section id="steps" title="Where the wait goes" intro="The typical time each step takes. The search itself is a fraction of a second.">
+          <Steps />
+        </Section>
+
+        <Section id="misses" title="What it still gets wrong">
+          <div className="grid gap-x-8 gap-y-10 sm:grid-cols-3">
+            <Figure value="5" of="of 40">
+              times it said it couldn't tell, though the policy has the answer.
+            </Figure>
+            <Figure value="3" of="of 40">
+              answers were wrong or left something out.
+            </Figure>
+            <Figure value="6" of="of 40">
+              answers made a claim that the passages they cite don't fully support.
+            </Figure>
+          </div>
+          <p className="mt-12 max-w-prose text-muted">
+            On a different kind of document, a US tax guide, it went from 6 to 12 of 15 with no changes made for it. A second AI
+            model marked the answers against written rules, and I marked a sample by hand to check it.{' '}
+            <a href={RESULTS} className={`${LINK} text-ink`}>
+              Every score, and how it was marked
+            </a>
+          </p>
+        </Section>
       </main>
     </div>
   )

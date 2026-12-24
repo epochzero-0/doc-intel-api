@@ -6,7 +6,7 @@ React + Vite frontend for the Doc Intel API. Deployed on Vercel at https://doc-i
 
 - Landing page at `/`; the app at `/app`, behind login
 - Public demo at `/demo`, no login: pick a travel insurance policy, ask, and open the insurer's PDF at the cited page
-- Public numbers at `/stats`: questions, refusals, answers backed by the document, waits, cost and thumbs, by day
+- Test results at `/stats`: what it gets right by kind of question, and the wait and cost of each of the 40 test questions
 - JWT login and registration
 - Upload PDF, DOCX or TXT; the library polls until each document is ready or failed
 - Answer mode: a written answer whose `[n]` citations open the passages it was written from
@@ -34,7 +34,7 @@ The app runs at http://localhost:3000.
 
 Without `.env`, the API URL comes from `<meta name="api-url">` in `index.html`, which is the production API.
 
-### The demo and stats without a backend
+### The demo without a backend
 
 Put this in `.env.development.local` and run `npm run dev`:
 
@@ -43,7 +43,7 @@ VITE_API_URL=http://localhost:8000
 VITE_FAKE_API=1
 ```
 
-`/demo` then answers from `src/api/demoFake.ts`, which holds the examples in [demo-api.md](../docs/demo-api.md). A question containing "cost" is refused; any other is answered. `/demo?fake=visitor_limit` and the other cases listed at the top of that file show each error and missing field. `/stats` shows a made-up month; `/stats?fake=stats-quiet`, `stats-empty`, `stats-error`, `stats-offline` and `stats-slow` show the rest. A production build leaves the fake data out, even with the variable set.
+`/demo` then answers from `src/api/demoFake.ts`, which holds the examples in [demo-api.md](../docs/demo-api.md). A question containing "cost" is refused; any other is answered. `/demo?fake=visitor_limit` and the other cases listed at the top of that file show each error and missing field. A production build leaves the fake data out, even with the variable set.
 
 ## Scripts
 
@@ -74,7 +74,6 @@ Vercel, with `frontend` as the root directory. Set `VITE_API_URL` to the CloudFr
 | GET | /demo/documents | The policies on `/demo` |
 | POST | /demo/chat | A demo question |
 | POST | /demo/feedback | Thumbs up or down on a demo answer |
-| GET | /stats | The numbers on `/stats` |
 
 ## Project structure
 
@@ -86,7 +85,7 @@ src/
 │   ├── Demo/             # A demo question with its answer, sources and thumbs
 │   ├── Layout/           # Sidebar (library), AuthLayout
 │   ├── Passages/         # Highlighted (query terms in a passage)
-│   ├── Stats/            # DayChart (SVG bars and lines by day), number formats
+│   ├── Stats/            # Spread (one dot per test question), number formats
 │   ├── Upload/
 │   ├── ui/               # Button, Field, Logo, StatusPill, Working
 │   └── RetrievalInspector.tsx   # Passages panel
