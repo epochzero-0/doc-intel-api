@@ -31,7 +31,15 @@ class DemoDocument(BaseModel):
     pdf_url: str
 
 
-class DemoQuestion(BaseModel):
+class Body(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def encodable(cls, value):
+        """Half an emoji ("\\ud83d") becomes "?". FastAPI's own 422 for one crashes, because it quotes it."""
+        return value.encode("utf-8", "replace").decode() if isinstance(value, str) else value
+
+
+class DemoQuestion(Body):
     document: str
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -43,7 +51,7 @@ class DemoQuestion(BaseModel):
         return value
 
 
-class Feedback(BaseModel):
+class Feedback(Body):
     request_id: str
     thumbs: int
 

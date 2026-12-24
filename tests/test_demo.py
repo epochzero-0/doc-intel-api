@@ -130,6 +130,13 @@ def test_a_500_character_query_is_accepted(client, singtel):
     assert ask(client, query="x" * 500).status_code == 200
 
 
+def test_half_an_emoji_is_answered_not_a_crash(client, singtel):
+    r = client.post("/demo/chat", content=b'{"document": "singtel", "query": "scooter \\ud83d"}')
+    assert r.status_code == 200
+    assert rows()[0].question == "scooter ?"
+    assert client.post("/demo/chat", content=b'{"document": "\\ud83d", "query": "q"}').status_code == 404
+
+
 def test_the_visitor_limit_is_a_429_with_the_contracts_body(client, singtel):
     for _ in range(20):
         assert ask(client).status_code == 200
