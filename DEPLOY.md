@@ -168,15 +168,17 @@ that stop a file made to be slow to read.
 - The account in `DEMO_USER_EMAIL` has no limit on uploads or stored documents. Its files have the same size and page limits.
 - Logging in, listing documents and `/stats` have no limit. Someone sending enough of them can still slow the server down.
 
-US$0.25 allows about TO FILL (A7) demo questions a day: US$0.25 divided by the cost of an answer plus one fifth of the cost of a
-check. A check costs about US$0.005, an estimate from the 15 answers with claims in `runs/judge-baseline-*.4e55ca5b.jsonl`.
+US$0.25 allows about 130 demo questions a day, an estimate: US$0.25 divided by the cost of an answer (US$0.0009, measured in
+`runs/final-test.jsonl`) plus one fifth of the cost of a check. A check costs about US$0.005, an estimate from the 15 answers
+with claims in `runs/judge-baseline-*.4e55ca5b.jsonl`. If it costs the US$0.0069 the judge took to mark an answer in the final
+test, which includes more than the check does, it's about 110 a day.
 
 ## Monthly cost
 
 | What | US$ a month |
 |---|---|
 | AWS: one `t4g.micro` with 16 GB of disk, a public IPv4 address, CloudFront, S3, logs | TO FILL (AWS bill for the first full month) |
-| OpenAI, at 1,000 demo questions a month | TO FILL (A7) |
+| OpenAI, at 1,000 demo questions a month | about 1.90, estimate: 0.92 for the answers, 1.00 for the checks |
 | OpenAI, demo at its limit every day of a 31-day month | 7.75 |
 | OpenAI, accounts at theirs every day of a 31-day month | 7.75 |
 
@@ -227,7 +229,7 @@ aws logs tail /docintel/api --log-stream-names api --since 2h --filter-pattern E
 After 1 in 5 demo answers, a second model checks each claim against the passages the answer cites, by section 4 of
 `eval/rubric.md`. A refusal that cites nothing isn't checked. `/stats` shows how many were checked and how many were grounded.
 
-The number to compare with is the test run's: TO FILL (A7) grounded. With few checks a day, one bad answer moves the share a
+The number to compare with is the test run's: 34 of 40 answers grounded (85%), in `RESULTS.md`. With few checks a day, one bad answer moves the share a
 long way, so read the counts over a week.
 
 **1. Read the claims that failed.** CloudShell:

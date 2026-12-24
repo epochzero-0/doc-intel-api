@@ -27,11 +27,14 @@ def table(head: list[str], rows: list[list[str]]) -> list[str]:
 
 
 def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> list[str]:
-    marks, costs, types, against = [], [], [], []
+    marks, costs, types, docs, wrong, against = [], [], [], [], [], []
     for log, verdicts in runs:
         rows, name = log.of("question"), log.header["name"]
         s = score.summary(rows, verdicts, questions)
-        marks.append([name, *(of(s[k]) for k in ("correct", "grounded", "wrong_answers", "wrong_refusals", "recall", "right_page"))])
+        marks.append([name, *(of(s[k]) for k in ("correct", "right_answerable", "wrong_answers", "wrong_refusals", "grounded", "recall",
+                                             "both_places", "right_page"))])
+        docs.append((name, s["docs"]))
+        wrong.append(f"{name} {answered_wrong(rows, verdicts)}")
         costs.append([name, f"{s['p50']:,}", f"{s['p95']:,}", f"{s['usd_per_1000']:.2f}",
                       ", ".join(f"`{m}`" for m in log.header["models"]), f"`{log.header['commit'][:7]}`",
                       f"`{log.header['code_hash'][:12]}`"])
@@ -47,12 +50,31 @@ def split_section(title: str, runs: list[tuple[Log, dict]], questions: dict) -> 
             against.append(row)
 
     lines = ["", f"## {title}", "",
-             *table(["Run", "Correct", "Grounded", "Wrong answers given", "Wrong refusals", "Recall@5", "Right page"], marks),
+             *table(["Run", "Correct", "Correct, answerable", "No-answer questions answered", "Wrong refusals", "Grounded", "Recall@5",
+                     "Both places found", "Right page"], marks),
+             "", "**Answerable questions that got a wrong or incomplete answer, not a refusal:** " + "; ".join(wrong) + ".",
              "", "Correct by type of question:", "", *table(["Run", *score.cq.PER_SPLIT], types), "",
+             *by_document(docs),
              *table(["Run", "p50 ms", "p95 ms", "US$ per 1,000 questions", "Models", "Commit", "Code hash"], costs)]
     if against:
         lines += ["", *table(["Run", "Against", "Correct: fixed", "Correct: broken", "Recall@5: fixed", "Recall@5: broken"], against)]
     return lines
+
+
+def answered_wrong(rows: list[dict], verdicts: dict) -> str:
+    if not verdicts:
+        return "–"
+    answerable = [r["id"] for r in rows if not r["refuse"]]
+    found = sorted(i for i in answerable if score.answered_wrong(verdicts[i]))
+    return f"{len(found)} of {len(answerable)}" + (f" ({', '.join(found)})" if found else "")
+
+
+def by_document(docs: list[tuple[str, dict]]) -> list[str]:
+    names_of = list(dict.fromkeys(doc for _, counts in docs for doc in counts))
+    if len(names_of) < 2:
+        return []
+    return ["Correct by document:", "",
+            *table(["Run", *names_of], [[name, *(of(counts.get(doc)) for doc in names_of)] for name, counts in docs]), ""]
 
 
 def unique(first, previous):
@@ -201,9 +223,10 @@ def rubric_versions(tried: list[tuple[str, dict]]) -> list[str]:
                     for rubric, m in tried])]
 
 
-def tax_section(runs: list[tuple[Log, dict]]) -> list[str]:
-    """What the tables can't say about the split "other": why each wrong answer was wrong."""
+def causes_section(runs: list[tuple[Log, dict]]) -> list[str]:
+    """Why each wrong answer was wrong, for the tax guide's runs and the final test run."""
     path = runlog.RUNS / "causes.csv"
+    runs = [r for r in runs if r[0].header["name"].endswith("-tax") or r[0].header["name"] == "final-test"]
     if not runs or not path.exists():
         return []
     with path.open(encoding="utf-8", newline="") as f:
@@ -215,10 +238,12 @@ def tax_section(runs: list[tuple[Log, dict]]) -> list[str]:
         if set(wrong) != {i for run, i in causes if run == name}:
             raise SystemExit(f"runs/causes.csv doesn't name the wrong answers of {name}: {', '.join(wrong)}")
         rows += [[name, i, causes[name, i]] for i in wrong]
-    return ["", "15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app "
-            "was changed for this document or after seeing these scores. \"Wrong answers given\" counts only the 4, so a wrong "
-            "answer to one of the 11 shows under Correct alone.", "",
-            "Why each wrong answer was wrong, written by hand after reading it:", "", *table(["Run", "Question", "Cause"], rows)]
+    return ["", "Why each wrong answer was wrong, written by hand after reading it:", "",
+            *table(["Run", "Question", "Cause"], rows)]
+
+
+TAX_NOTE = ["", "15 questions is a small set: 11 the guide answers and 4 it doesn't. Each version ran once, and nothing in the app "
+            "was changed for this document or after seeing these scores."]
 
 
 def unlogged() -> list[dict]:
@@ -243,6 +268,9 @@ def render() -> str:
                   "document doesn't answer, correct is saying so.",
                   "- **Grounded:** every claim is supported by the passage it cites. A plain refusal claims nothing, so it counts "
                   "as grounded.",
+                  "- **No-answer questions answered:** out of the questions the document doesn't answer only. 0 there doesn't mean "
+                  "no wrong answers: a wrong answer to a question the document does answer is on its own line under each table.",
+                  "- **Both places found:** for questions whose answer is in two places, both are in the first five.",
                   "- **Recall@5:** the passages a right answer needs are in the first five found.",
                   "- **Right page:** a cited passage is on a page that holds the answer. A dash means that version keeps no pages.",
                   "- Correct, grounded and refusals are marked by a model, `gpt-6.2-sol`, against `eval/rubric.md`.",
@@ -253,8 +281,8 @@ def render() -> str:
         chosen = [(log, score.judged(log.header["name"])) for log in runs if log.header["split"] == split]
         if chosen:
             lines += split_section(title, chosen, questions)
-            if split == "other":
-                lines += tax_section(chosen)
+            lines += TAX_NOTE if split == "other" else []
+            lines += causes_section(chosen)
     lines += reading_section(logs) + searching_section(logs) + judge_section() + final_judge_section()
     lines += flag_section([(log, score.judged(log.header["name"])) for log in runs], questions)
 
