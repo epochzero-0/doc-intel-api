@@ -72,9 +72,9 @@ def reading_section(logs: list[Log]) -> list[str]:
             rows.append([f"`{log.header['name']}`", variant, of((sum(r["found"] for r in mine), len(mine))),
                          f"{sum({r['doc']: r['passages'] for r in mine}.values()):,}", f"`{log.header['commit'][:7]}`"])
     return ["", "## Ways to split the documents", "",
-            "Compared on the dev questions by recall@5 alone, with no answers written. The app uses 1,100 characters, "
+            "Compared on the dev questions the documents answer, by recall@5 alone, with no answers written. The app uses 1,100 characters, "
             "with the document's title left off.", "",
-            *table(["Log", "Passage", "Recall@5", "Passages, all policies", "Commit"], rows)]
+            *table(["Log", "Passage", "Recall@5", "Passages in those documents", "Commit"], rows)]
 
 
 def judge_section() -> list[str]:

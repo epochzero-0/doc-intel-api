@@ -50,9 +50,9 @@ Correct by type of question:
 
 ## Ways to split the documents
 
-Compared on the dev questions by recall@5 alone, with no answers written. The app uses 1,100 characters, with the document's title left off.
+Compared on the dev questions the documents answer, by recall@5 alone, with no answers written. The app uses 1,100 characters, with the document's title left off.
 
-| Log | Passage | Recall@5 | Passages, all policies | Commit |
+| Log | Passage | Recall@5 | Passages in those documents | Commit |
 | --- | --- | --- | --- | --- |
 | `reading-dev` | 400 characters | 11 of 30 | 1,699 | `656c0c5` |
 | `reading-dev` | 800 characters | 14 of 30 | 1,142 | `656c0c5` |
